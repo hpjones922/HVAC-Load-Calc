@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta name="theme-color" content="#1C2B36" />
+<title>HVAC Heat Load Calculator</title>
+<style>
+  :root{
+    --bg:#EEF1F4; --panel:#FFFFFF; --ink:#16222C; --sub:#5A6B78;
+    --line:#CBD5DD; --plate:#1C2B36;
+    --heat:#D9482B; --heat-soft:#FBE9E4;
+    --cool:#1F7A8C; --cool-soft:#E3F0F3;
+    --accent:#C8A23B;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.45; padding:0 0 48px;
+  }
+  /* ---------- data-plate header ---------- */
+  header{
+    background:var(--plate); color:#E9EEF2;
+    padding:20px 18px 16px;
+    border-bottom:4px solid var(--accent);
+  }
+  .plate{max-width:1060px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px}
+  .plate h1{
+    font-size:clamp(20px,4vw,28px); font-weight:800; letter-spacing:.04em;
+    text-transform:uppercase;
+  }
+  .plate .model{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px; color:#9FB3C0; letter-spacing:.12em;
+  }
+  main{max-width:1060px;margin:18px auto 0;padding:0 14px;display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:880px){ main{grid-template-columns:430px 1fr;align-items:start} }
+
+  /* ---------- panels ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .panel h2{
+    font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--sub); padding:12px 16px 0;
+  }
+  .panel .body{padding:10px 16px 16px}
+
+  .field{margin-top:12px}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+  .field .hint{font-size:11.5px;color:var(--sub);margin-top:3px}
+  select,input[type=number]{
+    width:100%;padding:9px 10px;font-size:15px;border:1px solid var(--line);border-radius:7px;
+    background:#FAFBFC;color:var(--ink);
+  }
+  select:focus,input:focus{outline:2px solid var(--cool);outline-offset:1px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+
+  /* ---------- results ---------- */
+  .totals{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .totalCard{border-radius:10px;padding:14px 14px 12px;border:1px solid var(--line)}
+  .totalCard.heat{background:var(--heat-soft);border-color:#EBC4B9}
+  .totalCard.cool{background:var(--cool-soft);border-color:#BBD8DF}
+  .totalCard .tag{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+  .heat .tag{color:var(--heat)} .cool .tag{color:var(--cool)}
+  .totalCard .big{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:clamp(24px,5vw,32px);font-weight:700;margin-top:2px;
+  }
+  .totalCard .unit{font-size:13px;color:var(--sub)}
+  .totalCard .sz{font-size:13px;margin-top:6px;font-weight:600}
+
+  .bars{margin-top:6px}
+  .barRow{margin-top:10px}
+  .barRow .lbl{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:3px}
+  .barRow .lbl .v{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--sub)}
+  .track{height:10px;background:#E7ECF0;border-radius:5px;overflow:hidden}
+  .fill{height:100%;border-radius:5px;transition:width .35s ease}
+  .heatFill{background:var(--heat)} .coolFill{background:var(--cool)}
+
+  .note{font-size:12px;color:var(--sub);padding:12px 16px;border-top:1px dashed var(--line)}
+  .latline{font-size:12.5px;color:var(--sub);margin-top:10px}
+  .latline b{color:var(--ink)}
+  @media(prefers-reduced-motion:reduce){ .fill{transition:none} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="plate">
+    <h1>Heat Load Calculator</h1>
+    <span class="model">RESIDENTIAL BLOCK LOAD · SIMPLIFIED MANUAL J</span>
+  </div>
+</header>
+
+<main>
+  <!-- ================= INPUTS ================= -->
+  <section class="panel">
+    <h2>Design Conditions</h2>
+    <div class="body">
+      <div class="row3">
+        <div class="field">
+          <label for="winterOD">Winter design °F</label>
+          <input type="number" id="winterOD" value="20" step="1">
+        </div>
+        <div class="field">
+          <label for="summerOD">Summer design °F</label>
+          <input type="number" id="summerOD" value="93" step="1">
+        </div>
+        <div class="field">
+          <label for="indoorT">Indoor °F</label>
+          <input type="number" id="indoorT" value="70" step="1">
+        </div>
+      </div>
+      <div class="hint" style="font-size:11.5px;color:var(--sub);margin-top:6px">
+        Defaults are typical for the NC Piedmont (Raleigh area: ~20°F / 93°F). Cooling uses indoor 75°F.
+      </div>
+    </div>
+
+    <h2>House</h2>
+    <div class="body">
+      <div class="row2">
+        <div class="field">
+          <label for="sqft">Conditioned sq ft</label>
+          <input type="number" id="sqft" value="1800" step="50">
+        </div>
+        <div class="field">
+          <label for="stories">Stories</label>
+          <select id="stories">
+            <option value="1">1</option>
+            <option value="1.5">1.5</option>
+            <option value="2" selected>2</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="ceilH">Ceiling height (ft)</label>
+          <input type="number" id="ceilH" value="9" step="0.5">
+        </div>
+        <div class="field">
+          <label for="occ">Occupants</label>
+          <input type="number" id="occ" value="3" step="1">
+        </div>
+      </div>
+      <div class="field">
+        <label for="constr">Construction / insulation</label>
+        <select id="constr">
+          <option value="old">Pre-1980, little insulation</option>
+          <option value="avg" selected>1980s–2000s, average</option>
+          <option value="code">Modern code (2010+)</option>
+          <option value="hp">High performance / tight</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="found">Foundation</label>
+        <select id="found">
+          <option value="slab">Slab on grade</option>
+          <option value="crawlV" selected>Vented crawlspace</option>
+          <option value="crawlS">Sealed crawlspace</option>
+          <option value="bsmt">Conditioned basement</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="ducts">Ductwork location</label>
+        <select id="ducts">
+          <option value="uncond" selected>Attic / crawlspace (unconditioned)</option>
+          <option value="cond">Inside conditioned space</option>
+        </select>
+      </div>
+    </div>
+
+    <h2>Windows &amp; Doors</h2>
+    <div class="body">
+      <div class="row2">
+        <div class="field">
+          <label for="winPct">Window area</label>
+          <select id="winPct">
+            <option value="0.10">Modest (10% of floor)</option>
+            <option value="0.14" selected>Typical (14%)</option>
+            <option value="0.18">Lots of glass (18%)</option>
+            <option value="0.25">Very glassy (25%)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="winType">Window type</label>
+          <select id="winType">
+            <option value="single">Single pane</option>
+            <option value="double" selected>Double pane, clear</option>
+            <option value="lowe">Double pane, low-E</option>
+            <option value="triple">Triple pane</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="shade">Summer shading</label>
+          <select id="shade">
+            <option value="1.0">Full sun, little shade</option>
+            <option value="0.75" selected>Some trees / overhangs</option>
+            <option value="0.55">Well shaded</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="doors">Exterior doors</label>
+          <input type="number" id="doors" value="2" step="1">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= RESULTS ================= -->
+  <section class="panel" id="results">
+    <h2>Results</h2>
+    <div class="body">
+      <div class="totals">
+        <div class="totalCard heat">
+          <div class="tag">Heating load</div>
+          <div class="big" id="heatTotal">—</div>
+          <div class="unit">BTU/h</div>
+          <div class="sz" id="heatSize"></div>
+        </div>
+        <div class="totalCard cool">
+          <div class="tag">Cooling load</div>
+          <div class="big" id="coolTotal">—</div>
+          <div class="unit">BTU/h total</div>
+          <div class="sz" id="coolSize"></div>
+        </div>
+      </div>
+      <div class="latline" id="latline"></div>
+
+      <div class="bars">
+        <h2 style="padding:14px 0 0">Where the heating BTUs go</h2>
+        <div id="heatBars"></div>
+        <h2 style="padding:18px 0 0">Where the cooling BTUs come from</h2>
+        <div id="coolBars"></div>
+      </div>
+    </div>
+    <div class="note">
+      Simplified block-load estimate for equipment ballparking — not a substitute for a full
+      ACCA Manual J. Sizing tip: pick equipment close to the load; oversizing hurts comfort
+      and humidity control more than it helps.
+    </div>
+  </section>
+</main>
+
+<script>
+// ---------- construction presets (U-values, ACH) ----------
+const CONSTR = {
+  old : { wallU:0.200, ceilU:0.100, floorU:0.150, ach:1.00 },
+  avg : { wallU:0.090, ceilU:0.050, floorU:0.080, ach:0.60 },
+  code: { wallU:0.065, ceilU:0.026, floorU:0.047, ach:0.35 },
+  hp  : { wallU:0.045, ceilU:0.020, floorU:0.033, ach:0.20 },
+};
+const WIN = {
+  single:{ u:1.00, shgc:0.75 },
+  double:{ u:0.50, shgc:0.60 },
+  lowe  :{ u:0.30, shgc:0.30 },
+  triple:{ u:0.20, shgc:0.25 },
+};
+const DOOR_U = 0.35, DOOR_SF = 20;        // per door
+const SOLAR_AVG = 40;                     // BTU/h per ft² glass, avg exposure
+const PERSON_S = 230, PERSON_L = 200;     // sensible / latent per occupant
+const APPLIANCE = 1400;                   // typical kitchen + plug loads
+const GRAINS_DIFF = 32;                   // humid Southeast summer design
+
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString();
+
+function calc(){
+  const tIn   = +$('indoorT').value || 70;
+  const tWin  = +$('winterOD').value;
+  const tSum  = +$('summerOD').value;
+  const dtH   = Math.max(tIn - tWin, 0);
+  const dtC   = Math.max(tSum - 75, 0);
+
+  const sqft    = +$('sqft').value || 0;
+  const stories = +$('stories').value;
+  const hgt     = +$('ceilH').value || 8;
+  const c       = CONSTR[$('constr').value];
+  const w       = WIN[$('winType').value];
+
+  // geometry: footprint -> perimeter (assume 1.5:1 aspect)
+  const fp   = sqft / stories;
+  const L    = Math.sqrt(fp * 1.5), W = fp / L;
+  const perim = 2 * (L + W);
+  const grossWall = perim * hgt * stories;
+  const winA  = sqft * +$('winPct').value;
+  const doorA = (+$('doors').value || 0) * DOOR_SF;
+  const wallA = Math.max(grossWall - winA - doorA, 0);
+  const vol   = sqft * hgt;
+  const cfm   = c.ach * vol / 60;
+
+  // ---------- heating ----------
+  const found = $('found').value;
+  let floorH = 0;
+  if (found === 'slab')        floorH = perim * 0.73 * dtH;          // F-factor edge loss
+  else if (found === 'crawlV') floorH = fp * c.floorU * dtH;
+  else if (found === 'crawlS') floorH = fp * c.floorU * dtH * 0.5;
+  else                         floorH = fp * c.floorU * dtH * 0.3;   // conditioned bsmt
+
+  const H = {
+    'Walls'        : wallA * c.wallU * dtH,
+    'Ceiling/roof' : fp * c.ceilU * dtH,
+    'Windows'      : winA * w.u * dtH,
+    'Doors'        : doorA * DOOR_U * dtH,
+    'Floor/found.' : floorH,
+    'Infiltration' : 1.08 * cfm * dtH,
+  };
+  let heatSub = Object.values(H).reduce((a,b)=>a+b,0);
+  const ductH = $('ducts').value === 'uncond' ? heatSub * 0.15 : 0;
+  if (ductH) H['Duct losses'] = ductH;
+  const heatTot = heatSub + ductH;
+
+  // ---------- cooling ----------
+  const shade = +$('shade').value;
+  let floorC = 0;
+  if (found === 'crawlV') floorC = fp * c.floorU * dtC * 0.5;
+
+  const Cs = {
+    'Walls'         : wallA * c.wallU * (dtC + 8),     // CLTD-ish bump for sun-struck walls
+    'Ceiling/roof'  : fp * c.ceilU * (dtC + 25),       // hot attic
+    'Windows (cond)': winA * w.u * dtC,
+    'Solar gain'    : winA * w.shgc * SOLAR_AVG * shade,
+    'Floor'         : floorC,
+    'Infiltration'  : 1.08 * cfm * dtC,
+    'People'        : (+$('occ').value || 0) * PERSON_S,
+    'Appliances'    : APPLIANCE,
+  };
+  let coolSens = Object.values(Cs).reduce((a,b)=>a+b,0);
+  const ductC = $('ducts').value === 'uncond' ? coolSens * 0.18 : 0;
+  if (ductC) Cs['Duct gains'] = ductC;
+  coolSens += ductC;
+
+  const latInf = 0.68 * cfm * GRAINS_DIFF;
+  const latPpl = (+$('occ').value || 0) * PERSON_L;
+  const coolLat = latInf + latPpl;
+  const coolTot = coolSens + coolLat;
+
+  // ---------- render ----------
+  $('heatTotal').textContent = fmt(heatTot);
+  $('coolTotal').textContent = fmt(coolTot);
+
+  const tons = coolTot / 12000;
+  const pick = Math.max(1.5, Math.round(tons * 2) / 2);
+  $('coolSize').textContent = `≈ ${tons.toFixed(1)} tons → ${pick.toFixed(1)}-ton unit`;
+  $('heatSize').textContent = `Furnace output ≥ ${fmt(heatTot * 1.0)} BTU/h`;
+  $('latline').innerHTML =
+    `Cooling split: <b>${fmt(coolSens)}</b> sensible + <b>${fmt(coolLat)}</b> latent ` +
+    `(SHR ${(coolSens/coolTot).toFixed(2)})`;
+
+  drawBars('heatBars', H, heatTot, 'heatFill');
+  drawBars('coolBars', Cs, coolSens, 'coolFill', coolLat);
+}
+
+function drawBars(elId, obj, total, cls, latent){
+  const el = $(elId);
+  const entries = Object.entries(obj).filter(([,v]) => v > 0.5)
+                        .sort((a,b)=>b[1]-a[1]);
+  if (latent) entries.push(['Latent (humidity)', latent]);
+  const grand = total + (latent || 0);
+  el.innerHTML = entries.map(([k,v])=>`
+    <div class="barRow">
+      <div class="lbl"><span>${k}</span>
+        <span class="v">${fmt(v)} · ${Math.round(v/grand*100)}%</span></div>
+      <div class="track"><div class="fill ${cls}" style="width:${(v/grand*100).toFixed(1)}%"></div></div>
+    </div>`).join('');
+}
+
+document.querySelectorAll('input,select').forEach(e=>{
+  e.addEventListener('input', calc);
+  e.addEventListener('change', calc);
+});
+calc();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
