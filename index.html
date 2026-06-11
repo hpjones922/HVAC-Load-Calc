@@ -136,6 +136,46 @@
   .latline{font-size:12.5px;color:var(--sub);margin-top:10px}
   .latline b{color:var(--ink)}
   .hide{display:none !important}
+
+  /* ---------- page tabs ---------- */
+  .tabBar{
+    max-width:1060px;margin:14px auto 0;padding:0 14px;display:flex;gap:8px;
+  }
+  .tabBar button{
+    padding:9px 18px;border-radius:8px 8px 0 0;border:1px solid var(--line);border-bottom:none;
+    background:#E3E8EC;color:var(--sub);font-weight:700;font-size:13.5px;cursor:pointer;
+  }
+  .tabBar button.on{background:var(--panel);color:var(--ink);border-bottom:2px solid var(--panel);margin-bottom:-1px}
+  .tabBar .cnt{
+    display:inline-block;min-width:18px;padding:1px 5px;margin-left:6px;border-radius:9px;
+    background:var(--plate);color:#fff;font-size:11px;font-family:ui-monospace,Menlo,Consolas,monospace;
+  }
+  main{margin-top:0;padding-top:16px;border-top:1px solid var(--line)}
+
+  /* ---------- saved jobs ---------- */
+  .saveRow{display:flex;gap:8px;margin-top:10px}
+  .saveRow input{flex:1}
+  .saveRow button{
+    padding:9px 14px;border:none;border-radius:7px;background:var(--plate);color:#fff;
+    font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap;
+  }
+  .saveRow button:hover{background:#2A3F4E}
+  .job{
+    display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 10px;
+    border:1px solid var(--line);border-radius:8px;background:#FAFBFC;
+  }
+  .job .nm{flex:1;min-width:0}
+  .job .nm b{font-size:13.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .job .nm span{font-size:11px;color:var(--sub);font-family:ui-monospace,Menlo,Consolas,monospace}
+  .job button{
+    padding:6px 10px;border-radius:7px;font-size:12.5px;font-weight:700;cursor:pointer;
+    border:1px solid var(--line);background:#fff;
+  }
+  .job .ld{color:var(--cool);border-color:var(--cool)}
+  .job .ld:hover{background:var(--cool-soft)}
+  .job .rm{color:var(--sub)}
+  .job .rm:hover{color:var(--heat);border-color:var(--heat)}
+  #jobNotice{font-size:11.5px;color:var(--heat);margin-top:8px}
   @media(prefers-reduced-motion:reduce){ .fill{transition:none} }
 </style>
 </head>
@@ -147,6 +187,11 @@
     <span class="model">RESIDENTIAL BLOCK LOAD · SIMPLIFIED MANUAL J</span>
   </div>
 </header>
+
+<nav class="tabBar" aria-label="Pages">
+  <button id="tabCalc" class="on" type="button">Calculator</button>
+  <button id="tabJobs" type="button">Saved Jobs<span class="cnt" id="jobCnt">0</span></button>
+</nav>
 
 <main>
   <!-- ================= INPUTS ================= -->
@@ -288,6 +333,17 @@
         <button class="addRoom" id="addRoom" type="button">+ Add room</button>
       </div>
     </div>
+
+    <!-- ---------- save this job ---------- -->
+    <h2>Save This Job</h2>
+    <div class="body">
+      <div class="saveRow">
+        <input type="text" id="jobLabel" placeholder="House / job name (e.g. Smith – Louisburg)"
+               aria-label="Job label">
+        <button id="saveJob" type="button">Save</button>
+      </div>
+      <div id="jobNotice" class="hide"></div>
+    </div>
   </section>
 
   <!-- ================= RESULTS ================= -->
@@ -346,6 +402,19 @@
       Simplified block-load estimate for equipment ballparking — not a substitute for a full
       ACCA Manual J. Sizing tip: pick equipment close to the load; oversizing hurts comfort
       and humidity control more than it helps.
+    </div>
+  </section>
+
+  <!-- ================= SAVED JOBS PAGE ================= -->
+  <section class="panel hide" id="jobsView" style="grid-column:1 / -1">
+    <h2>Saved Jobs</h2>
+    <div class="body">
+      <div class="hint" style="font-size:11.5px;color:var(--sub)">
+        Saves capture everything: mode, design conditions, house details, and the full
+        room list. Load one to pick up where you left off; saving with the same name
+        from the calculator updates it.
+      </div>
+      <div id="jobList"></div>
     </div>
   </section>
 </main>
@@ -653,8 +722,98 @@ function drawBars(elId, obj, total, cls, latent){
 
 function calc(){ mode === 'whole' ? calcWhole() : calcRooms(); }
 
+// ---------- saved jobs ----------
+const SHARED_IDS = ['winterOD','summerOD','indoorT','sqft','stories','ceilH','occ',
+                    'constr','found','ducts','nReturns','winPct','winType','shade','doors'];
+const JOBS_KEY = 'hvacJobs';
+let memJobs = null; // fallback if storage unavailable
+
+function loadJobs(){
+  if (memJobs) return memJobs;
+  try { return JSON.parse(localStorage.getItem(JOBS_KEY)) || {}; }
+  catch(e){ memJobs = memJobs || {}; return memJobs; }
+}
+function storeJobs(jobs){
+  try { localStorage.setItem(JOBS_KEY, JSON.stringify(jobs)); }
+  catch(e){
+    memJobs = jobs;
+    const n = $('jobNotice');
+    n.textContent = 'Storage unavailable here — saves will last for this session only. ' +
+                    'They persist normally in the installed app.';
+    n.classList.remove('hide');
+  }
+}
+function getState(){
+  const st = { mode, rooms: JSON.parse(JSON.stringify(rooms)), inputs:{} };
+  SHARED_IDS.forEach(id => st.inputs[id] = $(id).value);
+  return st;
+}
+function setState(st){
+  SHARED_IDS.forEach(id => { if (st.inputs[id] !== undefined) $(id).value = st.inputs[id]; });
+  rooms = JSON.parse(JSON.stringify(st.rooms || []));
+  setMode(st.mode === 'rooms' ? 'rooms' : 'whole'); // renders rooms + recalcs
+}
+// ---------- page views ----------
+function setView(v){
+  const jobs = v === 'jobs';
+  $('tabCalc').classList.toggle('on', !jobs);
+  $('tabJobs').classList.toggle('on', jobs);
+  document.querySelectorAll('main > section').forEach(sec=>{
+    if (sec.id === 'jobsView') sec.classList.toggle('hide', !jobs);
+    else sec.classList.toggle('hide', jobs);
+  });
+  if (jobs) renderJobs();
+}
+$('tabCalc').addEventListener('click', ()=>setView('calc'));
+$('tabJobs').addEventListener('click', ()=>setView('jobs'));
+
+function renderJobs(){
+  const jobs = loadJobs();
+  const names = Object.keys(jobs).sort((a,b)=>jobs[b].ts - jobs[a].ts);
+  $('jobCnt').textContent = names.length;
+  $('jobList').innerHTML = names.map(n=>{
+    const d = new Date(jobs[n].ts);
+    const ds = d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+    return `<div class="job">
+      <div class="nm"><b>${n.replace(/</g,'&lt;')}</b><span>${ds} · ${jobs[n].state.mode === 'rooms' ? 'room-by-room' : 'whole house'}</span></div>
+      <button class="ld" data-load="${n.replace(/"/g,'&quot;')}">Load</button>
+      <button class="rm" data-rm="${n.replace(/"/g,'&quot;')}" aria-label="Delete ${n.replace(/"/g,'&quot;')}">✕</button>
+    </div>`;
+  }).join('') || '<div class="hint" style="font-size:11.5px;color:var(--sub);margin-top:8px">No saved jobs yet.</div>';
+}
+// snapshot of factory defaults, captured before any user changes
+const DEFAULT_STATE = JSON.stringify(getState());
+
+$('saveJob').addEventListener('click', ()=>{
+  const label = $('jobLabel').value.trim();
+  if (!label){ $('jobLabel').focus(); return; }
+  const jobs = loadJobs();
+  jobs[label] = { ts: Date.now(), state: getState() };
+  storeJobs(jobs);
+  renderJobs();
+  // reset to defaults so the calculator is fresh for the next job
+  setState(JSON.parse(DEFAULT_STATE));
+  $('jobLabel').value = '';
+  const btn = $('saveJob');
+  btn.textContent = 'Saved ✓';
+  setTimeout(()=>{ btn.textContent = 'Save'; }, 1500);
+});
+$('jobList').addEventListener('click', e=>{
+  const ld = e.target.dataset.load, rm = e.target.dataset.rm;
+  if (ld !== undefined){
+    const jobs = loadJobs();
+    if (jobs[ld]){ setState(jobs[ld].state); $('jobLabel').value = ld; setView('calc'); }
+  } else if (rm !== undefined){
+    const jobs = loadJobs();
+    delete jobs[rm];
+    storeJobs(jobs);
+    renderJobs();
+  }
+});
+renderJobs();
+
 document.querySelectorAll('section.panel select, section.panel input').forEach(e=>{
-  if (e.closest('#roomList')) return; // room inputs handled by delegation
+  if (e.closest('#roomList') || e.id === 'jobLabel') return;
   e.addEventListener('input', calc);
   e.addEventListener('change', calc);
 });
