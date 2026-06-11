@@ -21,7 +21,6 @@
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     line-height:1.45; padding:0 0 48px;
   }
-  /* ---------- data-plate header ---------- */
   header{
     background:var(--plate); color:#E9EEF2;
     padding:20px 18px 16px;
@@ -39,7 +38,6 @@
   main{max-width:1060px;margin:18px auto 0;padding:0 14px;display:grid;grid-template-columns:1fr;gap:16px}
   @media(min-width:880px){ main{grid-template-columns:430px 1fr;align-items:start} }
 
-  /* ---------- panels ---------- */
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
   .panel h2{
     font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
@@ -50,13 +48,51 @@
   .field{margin-top:12px}
   .field label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
   .field .hint{font-size:11.5px;color:var(--sub);margin-top:3px}
-  select,input[type=number]{
+  select,input[type=number],input[type=text]{
     width:100%;padding:9px 10px;font-size:15px;border:1px solid var(--line);border-radius:7px;
     background:#FAFBFC;color:var(--ink);
   }
   select:focus,input:focus{outline:2px solid var(--cool);outline-offset:1px}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+
+  /* ---------- mode toggle ---------- */
+  .modeWrap{display:flex;gap:0;margin:12px 16px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .modeWrap button{
+    flex:1;padding:9px 6px;font-size:13px;font-weight:700;border:none;cursor:pointer;
+    background:#FAFBFC;color:var(--sub);
+  }
+  .modeWrap button.on{background:var(--plate);color:#fff}
+  .modeWrap button:focus-visible{outline:2px solid var(--cool);outline-offset:-2px}
+
+  /* ---------- room cards ---------- */
+  .room{
+    border:1px solid var(--line);border-radius:9px;padding:12px;margin-top:12px;background:#FAFBFC;
+  }
+  .room .head{display:flex;gap:8px;align-items:center}
+  .room .head input[type=text]{font-weight:700}
+  .room .del{
+    border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:7px;
+    padding:7px 11px;cursor:pointer;font-size:14px;line-height:1;
+  }
+  .room .del:hover{color:var(--heat);border-color:var(--heat)}
+  .room .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+  .room .grid .field{margin-top:4px}
+  .room .grid label{font-size:11.5px}
+  .room .grid input,.room .grid select{padding:7px 8px;font-size:14px}
+  .room .flags{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
+  .room .flags label{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:5px}
+  .room .mini{
+    margin-top:9px;padding-top:8px;border-top:1px dashed var(--line);
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--sub);
+    display:flex;gap:14px;flex-wrap:wrap;
+  }
+  .room .mini b.h{color:var(--heat)} .room .mini b.c{color:var(--cool)}
+  .addRoom{
+    margin-top:12px;width:100%;padding:10px;border:1px dashed var(--line);border-radius:8px;
+    background:#fff;color:var(--cool);font-weight:700;font-size:14px;cursor:pointer;
+  }
+  .addRoom:hover{border-color:var(--cool)}
 
   /* ---------- results ---------- */
   .totals{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -80,9 +116,26 @@
   .fill{height:100%;border-radius:5px;transition:width .35s ease}
   .heatFill{background:var(--heat)} .coolFill{background:var(--cool)}
 
+  /* room results table */
+  table.roomTbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+  table.roomTbl th{
+    text-align:right;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);
+    padding:6px 4px;border-bottom:2px solid var(--line);
+  }
+  table.roomTbl th:first-child{text-align:left}
+  table.roomTbl td{
+    padding:7px 4px;border-bottom:1px solid #E7ECF0;text-align:right;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;
+  }
+  table.roomTbl td:first-child{
+    text-align:left;font-family:inherit;font-weight:600;font-size:13px;
+  }
+  table.roomTbl tr.tot td{border-top:2px solid var(--line);border-bottom:none;font-weight:700}
+
   .note{font-size:12px;color:var(--sub);padding:12px 16px;border-top:1px dashed var(--line)}
   .latline{font-size:12.5px;color:var(--sub);margin-top:10px}
   .latline b{color:var(--ink)}
+  .hide{display:none !important}
   @media(prefers-reduced-motion:reduce){ .fill{transition:none} }
 </style>
 </head>
@@ -98,6 +151,11 @@
 <main>
   <!-- ================= INPUTS ================= -->
   <section class="panel">
+    <div class="modeWrap" role="tablist" aria-label="Calculation mode">
+      <button id="modeWhole" class="on" type="button">Whole house</button>
+      <button id="modeRooms" type="button">Room-by-room</button>
+    </div>
+
     <h2>Design Conditions</h2>
     <div class="body">
       <div class="row3">
@@ -121,7 +179,7 @@
 
     <h2>House</h2>
     <div class="body">
-      <div class="row2">
+      <div class="row2" id="wholeGeom">
         <div class="field">
           <label for="sqft">Conditioned sq ft</label>
           <input type="number" id="sqft" value="1800" step="50">
@@ -140,7 +198,7 @@
           <label for="ceilH">Ceiling height (ft)</label>
           <input type="number" id="ceilH" value="9" step="0.5">
         </div>
-        <div class="field">
+        <div class="field" id="occField">
           <label for="occ">Occupants</label>
           <input type="number" id="occ" value="3" step="1">
         </div>
@@ -170,43 +228,64 @@
           <option value="cond">Inside conditioned space</option>
         </select>
       </div>
+      <div class="field">
+        <label for="nReturns">Return grilles</label>
+        <input type="number" id="nReturns" value="1" min="1" step="1">
+        <div class="hint">How many return ducts/grilles the system will have</div>
+      </div>
     </div>
 
-    <h2>Windows &amp; Doors</h2>
-    <div class="body">
-      <div class="row2">
-        <div class="field">
-          <label for="winPct">Window area</label>
-          <select id="winPct">
-            <option value="0.10">Modest (10% of floor)</option>
-            <option value="0.14" selected>Typical (14%)</option>
-            <option value="0.18">Lots of glass (18%)</option>
-            <option value="0.25">Very glassy (25%)</option>
-          </select>
+    <div id="winPanel">
+      <h2>Windows &amp; Doors</h2>
+      <div class="body">
+        <div class="row2">
+          <div class="field" id="winPctField">
+            <label for="winPct">Window area</label>
+            <select id="winPct">
+              <option value="0.10">Modest (10% of floor)</option>
+              <option value="0.14" selected>Typical (14%)</option>
+              <option value="0.18">Lots of glass (18%)</option>
+              <option value="0.25">Very glassy (25%)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="winType">Window type</label>
+            <select id="winType">
+              <option value="single">Single pane</option>
+              <option value="double" selected>Double pane, clear</option>
+              <option value="lowe">Double pane, low-E</option>
+              <option value="triple">Triple pane</option>
+            </select>
+          </div>
         </div>
-        <div class="field">
-          <label for="winType">Window type</label>
-          <select id="winType">
-            <option value="single">Single pane</option>
-            <option value="double" selected>Double pane, clear</option>
-            <option value="lowe">Double pane, low-E</option>
-            <option value="triple">Triple pane</option>
-          </select>
+        <div class="row2">
+          <div class="field">
+            <label for="shade">Summer shading</label>
+            <select id="shade">
+              <option value="1.0">Full sun, little shade</option>
+              <option value="0.75" selected>Some trees / overhangs</option>
+              <option value="0.55">Well shaded</option>
+            </select>
+          </div>
+          <div class="field" id="doorsField">
+            <label for="doors">Exterior doors</label>
+            <input type="number" id="doors" value="2" step="1">
+          </div>
         </div>
       </div>
-      <div class="row2">
-        <div class="field">
-          <label for="shade">Summer shading</label>
-          <select id="shade">
-            <option value="1.0">Full sun, little shade</option>
-            <option value="0.75" selected>Some trees / overhangs</option>
-            <option value="0.55">Well shaded</option>
-          </select>
+    </div>
+
+    <!-- ---------- rooms ---------- -->
+    <div id="roomsPanel" class="hide">
+      <h2>Rooms</h2>
+      <div class="body">
+        <div class="hint" style="font-size:11.5px;color:var(--sub)">
+          Ext. wall = total length of exterior wall in the room. Check the boxes that apply:
+          attic/roof above, foundation below. Windows are square feet (a typical
+          double-hung ≈ 12 sq ft).
         </div>
-        <div class="field">
-          <label for="doors">Exterior doors</label>
-          <input type="number" id="doors" value="2" step="1">
-        </div>
+        <div id="roomList"></div>
+        <button class="addRoom" id="addRoom" type="button">+ Add room</button>
       </div>
     </div>
   </section>
@@ -231,11 +310,36 @@
       </div>
       <div class="latline" id="latline"></div>
 
-      <div class="bars">
+      <div class="bars" id="wholeBars">
         <h2 style="padding:14px 0 0">Where the heating BTUs go</h2>
         <div id="heatBars"></div>
         <h2 style="padding:18px 0 0">Where the cooling BTUs come from</h2>
         <div id="coolBars"></div>
+      </div>
+
+      <div id="roomBars" class="hide">
+        <h2 style="padding:14px 0 0">Load by room</h2>
+        <table class="roomTbl">
+          <thead>
+            <tr><th>Room</th><th>Heat BTU/h</th><th>Cool BTU/h</th><th>CFM</th><th>Duct</th></tr>
+          </thead>
+          <tbody id="roomTblBody"></tbody>
+        </table>
+        <div class="hint" style="font-size:11.5px;color:var(--sub);margin-top:8px">
+          CFM is suggested cooling airflow per room (at 20°F supply ΔT). Duct sizes are
+          round rigid metal at 0.10 in. friction — go one size up for flex duct or long runs
+          with several fittings.
+        </div>
+      </div>
+
+      <div id="returnSection">
+        <h2 style="padding:18px 0 0">Return air</h2>
+        <div id="returnBlock" style="margin-top:8px;font-size:13.5px"></div>
+        <div class="hint" style="font-size:11.5px;color:var(--sub);margin-top:8px">
+          Filter sizes are nominal grille face area, split across your return count.
+          Undersized returns choke airflow and raise filter noise — size to the ideal
+          target when the framing allows it.
+        </div>
       </div>
     </div>
     <div class="note">
@@ -260,99 +364,277 @@ const WIN = {
   lowe  :{ u:0.30, shgc:0.30 },
   triple:{ u:0.20, shgc:0.25 },
 };
-const DOOR_U = 0.35, DOOR_SF = 20;        // per door
-const SOLAR_AVG = 40;                     // BTU/h per ft² glass, avg exposure
-const PERSON_S = 230, PERSON_L = 200;     // sensible / latent per occupant
-const APPLIANCE = 1400;                   // typical kitchen + plug loads
-const GRAINS_DIFF = 32;                   // humid Southeast summer design
+const DOOR_U = 0.35, DOOR_SF = 20;
+const SOLAR_AVG = 40;
+const PERSON_S = 230, PERSON_L = 200;
+const APPLIANCE = 1400;
+const GRAINS_DIFF = 32;
+const ROOM_TYPES = ["Bedroom","Living","Kitchen","Dining","Bath","Office","Laundry","Other"];
+// Round rigid metal duct capacity @ ~0.10 in. w.c./100 ft friction
+const DUCT = [[4,35],[5,65],[6,110],[7,160],[8,230],[9,315],[10,430],[12,750],[14,1150]];
+function ductSize(cfm){
+  for (const [d,cap] of DUCT) if (cfm <= cap) return d;
+  return 16;
+}
+// Common air filter sizes (nominal W x H), sorted by face area
+const FILTERS = [[14,20],[16,20],[14,25],[20,20],[16,25],[20,25],[20,30],[24,24],[24,30]]
+  .sort((a,b)=>(a[0]*a[1])-(b[0]*b[1]));
+const TYPE_GAIN = { Kitchen:1200, Laundry:500, Office:300, Living:200 }; // sensible appliance/plug
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString();
 
-function calc(){
-  const tIn   = +$('indoorT').value || 70;
-  const tWin  = +$('winterOD').value;
-  const tSum  = +$('summerOD').value;
-  const dtH   = Math.max(tIn - tWin, 0);
-  const dtC   = Math.max(tSum - 75, 0);
+// ---------- mode ----------
+let mode = "whole";
+let rooms = [
+  { name:"Living room", sqft:300, extWall:30, winA:36, doors:1, occ:2, runs:2, type:"Living",  top:false, ground:true  },
+  { name:"Kitchen",     sqft:180, extWall:20, winA:18, doors:1, occ:0, runs:1, type:"Kitchen", top:false, ground:true  },
+  { name:"Master bed",  sqft:220, extWall:28, winA:24, doors:0, occ:2, runs:1, type:"Bedroom", top:true,  ground:false },
+];
 
-  const sqft    = +$('sqft').value || 0;
+function setMode(m){
+  mode = m;
+  $('modeWhole').classList.toggle('on', m==='whole');
+  $('modeRooms').classList.toggle('on', m==='rooms');
+  $('wholeGeom').classList.toggle('hide', m==='rooms');
+  $('occField').classList.toggle('hide', m==='rooms');
+  $('winPctField').classList.toggle('hide', m==='rooms');
+  $('doorsField').classList.toggle('hide', m==='rooms');
+  $('roomsPanel').classList.toggle('hide', m==='whole');
+  $('wholeBars').classList.toggle('hide', m==='rooms');
+  $('roomBars').classList.toggle('hide', m==='whole');
+  if (m==='rooms') renderRooms();
+  calc();
+}
+$('modeWhole').addEventListener('click', ()=>setMode('whole'));
+$('modeRooms').addEventListener('click', ()=>setMode('rooms'));
+
+// ---------- room UI ----------
+function renderRooms(){
+  $('roomList').innerHTML = rooms.map((r,i)=>`
+    <div class="room" data-i="${i}">
+      <div class="head">
+        <input type="text" data-k="name" value="${r.name.replace(/"/g,'&quot;')}" aria-label="Room name">
+        <button class="del" data-del="${i}" title="Remove room" aria-label="Remove ${r.name}">✕</button>
+      </div>
+      <div class="grid">
+        <div class="field"><label>Sq ft</label>
+          <input type="number" data-k="sqft" value="${r.sqft}" step="10"></div>
+        <div class="field"><label>Ext. wall (ft)</label>
+          <input type="number" data-k="extWall" value="${r.extWall}" step="1"></div>
+        <div class="field"><label>Window sq ft</label>
+          <input type="number" data-k="winA" value="${r.winA}" step="2"></div>
+        <div class="field"><label>Ext. doors</label>
+          <input type="number" data-k="doors" value="${r.doors}" step="1"></div>
+        <div class="field"><label>Occupants</label>
+          <input type="number" data-k="occ" value="${r.occ}" step="1"></div>
+        <div class="field"><label>Supply runs</label>
+          <input type="number" data-k="runs" value="${r.runs||1}" min="1" step="1"></div>
+        <div class="field"><label>Type</label>
+          <select data-k="type">${ROOM_TYPES.map(t=>
+            `<option ${t===r.type?'selected':''}>${t}</option>`).join('')}</select></div>
+      </div>
+      <div class="flags">
+        <label><input type="checkbox" data-k="top" ${r.top?'checked':''}> Attic/roof above</label>
+        <label><input type="checkbox" data-k="ground" ${r.ground?'checked':''}> Foundation below</label>
+      </div>
+      <div class="mini" id="mini-${i}"></div>
+    </div>`).join('');
+}
+
+$('roomList').addEventListener('input', e=>{
+  const card = e.target.closest('.room'); if(!card) return;
+  const i = +card.dataset.i, k = e.target.dataset.k; if(k===undefined) return;
+  if (e.target.type === 'checkbox') rooms[i][k] = e.target.checked;
+  else if (e.target.type === 'number') rooms[i][k] = +e.target.value || 0;
+  else rooms[i][k] = e.target.value;
+  calc();
+});
+$('roomList').addEventListener('click', e=>{
+  const d = e.target.dataset.del;
+  if (d !== undefined){ rooms.splice(+d,1); renderRooms(); calc(); }
+});
+$('addRoom').addEventListener('click', ()=>{
+  rooms.push({ name:`Room ${rooms.length+1}`, sqft:150, extWall:14, winA:12,
+               doors:0, occ:0, runs:1, type:"Bedroom", top:false, ground:false });
+  renderRooms(); calc();
+});
+
+// ---------- shared inputs ----------
+function shared(){
+  const tIn = +$('indoorT').value || 70;
+  return {
+    dtH: Math.max(tIn - (+$('winterOD').value), 0),
+    dtC: Math.max((+$('summerOD').value) - 75, 0),
+    c: CONSTR[$('constr').value],
+    w: WIN[$('winType').value],
+    shade: +$('shade').value,
+    found: $('found').value,
+    ductU: $('ducts').value === 'uncond',
+    hgt: +$('ceilH').value || 8,
+  };
+}
+
+function floorHeatLoss(s, area, perimShare){
+  if (s.found === 'slab')   return perimShare * 0.73 * s.dtH;
+  if (s.found === 'crawlV') return area * s.c.floorU * s.dtH;
+  if (s.found === 'crawlS') return area * s.c.floorU * s.dtH * 0.5;
+  return area * s.c.floorU * s.dtH * 0.3;
+}
+
+// ---------- whole-house calc ----------
+function calcWhole(){
+  const s = shared();
+  const sqft = +$('sqft').value || 0;
   const stories = +$('stories').value;
-  const hgt     = +$('ceilH').value || 8;
-  const c       = CONSTR[$('constr').value];
-  const w       = WIN[$('winType').value];
-
-  // geometry: footprint -> perimeter (assume 1.5:1 aspect)
-  const fp   = sqft / stories;
-  const L    = Math.sqrt(fp * 1.5), W = fp / L;
+  const fp = sqft / stories;
+  const L = Math.sqrt(fp * 1.5), W = fp / L;
   const perim = 2 * (L + W);
-  const grossWall = perim * hgt * stories;
+  const grossWall = perim * s.hgt * stories;
   const winA  = sqft * +$('winPct').value;
   const doorA = (+$('doors').value || 0) * DOOR_SF;
   const wallA = Math.max(grossWall - winA - doorA, 0);
-  const vol   = sqft * hgt;
-  const cfm   = c.ach * vol / 60;
-
-  // ---------- heating ----------
-  const found = $('found').value;
-  let floorH = 0;
-  if (found === 'slab')        floorH = perim * 0.73 * dtH;          // F-factor edge loss
-  else if (found === 'crawlV') floorH = fp * c.floorU * dtH;
-  else if (found === 'crawlS') floorH = fp * c.floorU * dtH * 0.5;
-  else                         floorH = fp * c.floorU * dtH * 0.3;   // conditioned bsmt
+  const vol = sqft * s.hgt;
+  const cfm = s.c.ach * vol / 60;
+  const occ = +$('occ').value || 0;
 
   const H = {
-    'Walls'        : wallA * c.wallU * dtH,
-    'Ceiling/roof' : fp * c.ceilU * dtH,
-    'Windows'      : winA * w.u * dtH,
-    'Doors'        : doorA * DOOR_U * dtH,
-    'Floor/found.' : floorH,
-    'Infiltration' : 1.08 * cfm * dtH,
+    'Walls'        : wallA * s.c.wallU * s.dtH,
+    'Ceiling/roof' : fp * s.c.ceilU * s.dtH,
+    'Windows'      : winA * s.w.u * s.dtH,
+    'Doors'        : doorA * DOOR_U * s.dtH,
+    'Floor/found.' : floorHeatLoss(s, fp, perim),
+    'Infiltration' : 1.08 * cfm * s.dtH,
   };
   let heatSub = Object.values(H).reduce((a,b)=>a+b,0);
-  const ductH = $('ducts').value === 'uncond' ? heatSub * 0.15 : 0;
+  const ductH = s.ductU ? heatSub * 0.15 : 0;
   if (ductH) H['Duct losses'] = ductH;
   const heatTot = heatSub + ductH;
 
-  // ---------- cooling ----------
-  const shade = +$('shade').value;
-  let floorC = 0;
-  if (found === 'crawlV') floorC = fp * c.floorU * dtC * 0.5;
-
+  let floorC = (s.found === 'crawlV') ? fp * s.c.floorU * s.dtC * 0.5 : 0;
   const Cs = {
-    'Walls'         : wallA * c.wallU * (dtC + 8),     // CLTD-ish bump for sun-struck walls
-    'Ceiling/roof'  : fp * c.ceilU * (dtC + 25),       // hot attic
-    'Windows (cond)': winA * w.u * dtC,
-    'Solar gain'    : winA * w.shgc * SOLAR_AVG * shade,
+    'Walls'         : wallA * s.c.wallU * (s.dtC + 8),
+    'Ceiling/roof'  : fp * s.c.ceilU * (s.dtC + 25),
+    'Windows (cond)': winA * s.w.u * s.dtC,
+    'Solar gain'    : winA * s.w.shgc * SOLAR_AVG * s.shade,
     'Floor'         : floorC,
-    'Infiltration'  : 1.08 * cfm * dtC,
-    'People'        : (+$('occ').value || 0) * PERSON_S,
+    'Infiltration'  : 1.08 * cfm * s.dtC,
+    'People'        : occ * PERSON_S,
     'Appliances'    : APPLIANCE,
   };
   let coolSens = Object.values(Cs).reduce((a,b)=>a+b,0);
-  const ductC = $('ducts').value === 'uncond' ? coolSens * 0.18 : 0;
+  const ductC = s.ductU ? coolSens * 0.18 : 0;
   if (ductC) Cs['Duct gains'] = ductC;
   coolSens += ductC;
 
-  const latInf = 0.68 * cfm * GRAINS_DIFF;
-  const latPpl = (+$('occ').value || 0) * PERSON_L;
-  const coolLat = latInf + latPpl;
-  const coolTot = coolSens + coolLat;
+  const coolLat = 0.68 * cfm * GRAINS_DIFF + occ * PERSON_L;
 
-  // ---------- render ----------
+  renderTotals(heatTot, coolSens, coolLat);
+  renderReturn(coolSens + coolLat);
+  drawBars('heatBars', H, heatTot, 'heatFill');
+  drawBars('coolBars', Cs, coolSens, 'coolFill', coolLat);
+}
+
+// ---------- room-by-room calc ----------
+function calcRoom(r, s){
+  const doorA = r.doors * DOOR_SF;
+  const wallA = Math.max(r.extWall * s.hgt - r.winA - doorA, 0);
+  const vol = r.sqft * s.hgt;
+  const cfm = s.c.ach * vol / 60;
+
+  let h = wallA * s.c.wallU * s.dtH
+        + r.winA * s.w.u * s.dtH
+        + doorA * DOOR_U * s.dtH
+        + 1.08 * cfm * s.dtH;
+  if (r.top)    h += r.sqft * s.c.ceilU * s.dtH;
+  if (r.ground) h += floorHeatLoss(s, r.sqft, r.extWall);
+  if (s.ductU)  h *= 1.15;
+
+  let cs = wallA * s.c.wallU * (s.dtC + 8)
+         + r.winA * s.w.u * s.dtC
+         + r.winA * s.w.shgc * SOLAR_AVG * s.shade
+         + 1.08 * cfm * s.dtC
+         + r.occ * PERSON_S
+         + (TYPE_GAIN[r.type] || 0);
+  if (r.top) cs += r.sqft * s.c.ceilU * (s.dtC + 25);
+  if (r.ground && s.found === 'crawlV') cs += r.sqft * s.c.floorU * s.dtC * 0.5;
+  if (s.ductU) cs *= 1.18;
+
+  const cl = 0.68 * cfm * GRAINS_DIFF + r.occ * PERSON_L;
+  return { h, cs, cl, cfmAir: cs / (1.08 * 20) };
+}
+
+function calcRooms(){
+  const s = shared();
+  let heatTot = 0, coolSens = 0, coolLat = 0;
+  const rows = rooms.map((r,i)=>{
+    const x = calcRoom(r, s);
+    heatTot += x.h; coolSens += x.cs; coolLat += x.cl;
+    const runs = Math.max(1, Math.round(r.runs) || 1);
+    const duct = ductSize(x.cfmAir / runs);
+    const ductLbl = runs > 1 ? `${runs} × ${duct}″` : `${duct}″`;
+    const mini = $('mini-'+i);
+    if (mini) mini.innerHTML =
+      `<span>Heat <b class="h">${fmt(x.h)}</b></span>` +
+      `<span>Cool <b class="c">${fmt(x.cs + x.cl)}</b></span>` +
+      `<span>${Math.round(x.cfmAir)} CFM</span>` +
+      `<span>${ductLbl} duct</span>`;
+    return { name:r.name, ductLbl, ...x };
+  });
+
+  renderTotals(heatTot, coolSens, coolLat);
+  renderReturn(coolSens + coolLat);
+
+  $('roomTblBody').innerHTML = rows.map(r=>`
+    <tr><td>${r.name}</td><td>${fmt(r.h)}</td>
+        <td>${fmt(r.cs + r.cl)}</td><td>${Math.round(r.cfmAir)}</td>
+        <td>${r.ductLbl}</td></tr>`).join('') +
+    `<tr class="tot"><td>Total</td><td>${fmt(heatTot)}</td>
+       <td>${fmt(coolSens + coolLat)}</td>
+       <td>${Math.round(rows.reduce((a,r)=>a+r.cfmAir,0))}</td><td></td></tr>`;
+}
+
+// ---------- return air sizing (both modes) ----------
+function pickSingleFilter(reqArea){
+  for (const f of FILTERS) if (f[0]*f[1] >= reqArea) return f;
+  return null;
+}
+function returnLine(reqArea, n){
+  const per = reqArea / n;
+  const f = pickSingleFilter(per);
+  if (f){
+    const tot = n * f[0] * f[1];
+    return `${n} × ${f[0]}×${f[1]} (${tot.toLocaleString()} sq in total)`;
+  }
+  const big = FILTERS[FILTERS.length-1];
+  return `${n} × ${big[0]}×${big[1]} falls short (${(n*big[0]*big[1]).toLocaleString()} sq in) — add another return`;
+}
+function renderReturn(coolTot){
+  const n = Math.max(1, Math.round(+$('nReturns').value) || 1);
+  const tons = Math.max(1.5, Math.round(coolTot / 12000 * 2) / 2);
+  const minA = Math.round(144 * tons);
+  const idealA = Math.round(200 * tons);
+  $('returnBlock').innerHTML =
+    `Based on the ${tons.toFixed(1)}-ton unit size, split across ` +
+    `<b>${n}</b> return${n>1?'s':''}:<br>` +
+    `<span style="color:var(--sub)">Absolute minimum (144 sq in/ton):</span> ` +
+    `<b>${minA.toLocaleString()} sq in</b> → ${returnLine(minA, n)}<br>` +
+    `<span style="color:var(--sub)">Ideal (200 sq in/ton):</span> ` +
+    `<b>${idealA.toLocaleString()} sq in</b> → <b>${returnLine(idealA, n)}</b>`;
+}
+
+// ---------- shared rendering ----------
+function renderTotals(heatTot, coolSens, coolLat){
+  const coolTot = coolSens + coolLat;
   $('heatTotal').textContent = fmt(heatTot);
   $('coolTotal').textContent = fmt(coolTot);
-
   const tons = coolTot / 12000;
   const pick = Math.max(1.5, Math.round(tons * 2) / 2);
   $('coolSize').textContent = `≈ ${tons.toFixed(1)} tons → ${pick.toFixed(1)}-ton unit`;
-  $('heatSize').textContent = `Furnace output ≥ ${fmt(heatTot * 1.0)} BTU/h`;
+  $('heatSize').textContent = `Furnace output ≥ ${fmt(heatTot)} BTU/h`;
   $('latline').innerHTML =
     `Cooling split: <b>${fmt(coolSens)}</b> sensible + <b>${fmt(coolLat)}</b> latent ` +
-    `(SHR ${(coolSens/coolTot).toFixed(2)})`;
-
-  drawBars('heatBars', H, heatTot, 'heatFill');
-  drawBars('coolBars', Cs, coolSens, 'coolFill', coolLat);
+    `(SHR ${coolTot ? (coolSens/coolTot).toFixed(2) : '—'})`;
 }
 
 function drawBars(elId, obj, total, cls, latent){
@@ -369,7 +651,10 @@ function drawBars(elId, obj, total, cls, latent){
     </div>`).join('');
 }
 
-document.querySelectorAll('input,select').forEach(e=>{
+function calc(){ mode === 'whole' ? calcWhole() : calcRooms(); }
+
+document.querySelectorAll('section.panel select, section.panel input').forEach(e=>{
+  if (e.closest('#roomList')) return; // room inputs handled by delegation
   e.addEventListener('input', calc);
   e.addEventListener('change', calc);
 });
