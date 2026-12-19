@@ -203,6 +203,13 @@
 
     <h2>Design Conditions</h2>
     <div class="body">
+      <div class="field">
+        <label for="loc">Location (NC county or nearby city)</label>
+        <input type="text" id="loc" list="locList" autocomplete="off"
+               placeholder="Start typing, e.g. Franklin County">
+        <datalist id="locList"></datalist>
+        <div class="hint" id="locHint">Fills the design temps and moisture below. You can still change them by hand.</div>
+      </div>
       <div class="row2">
         <div class="field">
           <label for="winterOD">Winter design °F</label>
@@ -224,17 +231,13 @@
         </div>
       </div>
       <div class="field">
-        <label for="humid">Summer humidity</label>
-        <select id="humid">
-          <option value="10">Dry (10 grains)</option>
-          <option value="25">Moderate (25 grains)</option>
-          <option value="37" selected>Humid, NC Piedmont (37 grains)</option>
-          <option value="55">Very humid, coast / Gulf (55 grains)</option>
-        </select>
-        <div class="hint">Outdoor minus indoor moisture at design (indoor 50% RH). Drives the latent load.</div>
+        <label for="humid">Summer moisture difference (grains)</label>
+        <input type="number" inputmode="decimal" id="humid" value="37" min="0" step="1">
+        <div class="hint">Outdoor minus indoor moisture at design (indoor 75°F / 50% RH). Drives the latent load.
+          Typical: mountains 30, NC Piedmont 37, coastal plain 45, coast 55, dry West 10.</div>
       </div>
       <div class="hint" style="font-size:11.5px;color:var(--sub);margin-top:6px">
-        Defaults are typical for the NC Piedmont (Raleigh area: ~20°F / 93°F). Manual J design indoor is 70°F heating / 75°F cooling.
+        Without a location, defaults are typical for the NC Piedmont (~20°F / 93°F). Manual J design indoor is 70°F heating / 75°F cooling.
       </div>
     </div>
 
@@ -296,6 +299,54 @@
       </div>
     </div>
 
+    <h2>Heating Equipment</h2>
+    <div class="body">
+      <div class="field">
+        <label for="heatEq">Heating equipment</label>
+        <select id="heatEq">
+          <option value="hp" selected>Heat pump (electric backup)</option>
+          <option value="furnace">Gas furnace</option>
+        </select>
+      </div>
+      <div id="hpFields">
+        <div class="row2">
+          <div class="field">
+            <label for="hpTons">Heat pump size</label>
+            <select id="hpTons">
+              <option value="auto" selected>Match cooling size</option>
+              <option value="1.5">1.5 ton</option>
+              <option value="2">2 ton</option>
+              <option value="2.5">2.5 ton</option>
+              <option value="3">3 ton</option>
+              <option value="3.5">3.5 ton</option>
+              <option value="4">4 ton</option>
+              <option value="5">5 ton</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="hpType">Type</label>
+            <select id="hpType">
+              <option value="std" selected>Standard (1- or 2-stage)</option>
+              <option value="var">Variable-speed</option>
+              <option value="cc">Cold-climate</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="hp47">Output at 47°F (BTU/h)</label>
+            <input type="number" inputmode="decimal" id="hp47" placeholder="Typical" step="500" min="0">
+          </div>
+          <div class="field">
+            <label for="hp17">Output at 17°F (BTU/h)</label>
+            <input type="number" inputmode="decimal" id="hp17" placeholder="Typical" step="500" min="0">
+          </div>
+        </div>
+        <div class="hint">Leave these blank to use a typical curve for the type. For a real unit, use the
+          heating output at 47°F and 17°F from its spec sheet or AHRI listing.</div>
+      </div>
+    </div>
+
     <div id="winPanel">
       <h2>Windows &amp; Doors</h2>
       <div class="body">
@@ -331,6 +382,43 @@
           <div class="field" id="doorsField">
             <label for="doors">Exterior doors</label>
             <input type="number" inputmode="decimal" id="doors" value="2" step="1">
+          </div>
+        </div>
+        <div id="dirWrap">
+          <div class="field">
+            <label for="faces">Front of house faces</label>
+            <select id="faces">
+              <option value="Mixed" selected>Not set (glass spread evenly)</option>
+              <option>North</option>
+              <option>East</option>
+              <option>South</option>
+              <option>West</option>
+            </select>
+            <div class="hint">Set it to enter the windows on each side. Glass bunched on the west or east raises the cooling load.</div>
+          </div>
+          <div id="sideWins" class="hide">
+            <div class="row2">
+              <div class="field">
+                <label for="winFront" id="lblFront">Front windows (sq ft)</label>
+                <input type="number" inputmode="decimal" id="winFront" value="90" step="2" min="0">
+              </div>
+              <div class="field">
+                <label for="winBack" id="lblBack">Back windows (sq ft)</label>
+                <input type="number" inputmode="decimal" id="winBack" value="90" step="2" min="0">
+              </div>
+            </div>
+            <div class="row2">
+              <div class="field">
+                <label for="winLeft" id="lblLeft">Left side windows (sq ft)</label>
+                <input type="number" inputmode="decimal" id="winLeft" value="36" step="2" min="0">
+              </div>
+              <div class="field">
+                <label for="winRight" id="lblRight">Right side windows (sq ft)</label>
+                <input type="number" inputmode="decimal" id="winRight" value="36" step="2" min="0">
+              </div>
+            </div>
+            <div class="hint">Left and right as you stand at the street looking at the front door.
+              A typical double-hung window is about 12 sq ft.</div>
           </div>
         </div>
       </div>
@@ -398,12 +486,24 @@
           <tbody id="roomTblBody"></tbody>
         </table>
         <div class="hint" style="font-size:11.5px;color:var(--sub);margin-top:8px">
-          Room rows use each room's own peak sun (window direction); the total row is the
-          whole-house block load at average sun, which is what sizes the equipment, so rows
-          can add up to more than the total. CFM splits the system airflow
+          Room rows use each room's own peak-hour sun for the way it faces; the total row is the
+          whole-house block load (daily-average sun by direction, plus a peak adjustment when
+          glass is bunched on one side), which is what sizes the equipment, so rows can add up
+          to more than the total. CFM splits the system airflow
           (400 CFM per ton of load) by each room's share of the heating or cooling load, whichever is
           larger. Duct sizes are round rigid metal at 0.10 in. friction — go one size up for
           flex duct or long runs with several fittings.
+        </div>
+      </div>
+
+      <div id="hpSection">
+        <h2 style="padding:18px 0 0">Heat pump check</h2>
+        <div id="hpBlock" style="margin-top:8px;font-size:13.5px;line-height:1.6"></div>
+        <div class="hint" style="font-size:11.5px;color:var(--sub);margin-top:8px">
+          Output is a straight line between the 47°F and 17°F ratings, extended below 17°F.
+          The house load is a straight line from the design load down to zero at 65°F
+          (people, lights and appliances cover the rest). Backup heat sized here carries the
+          design day; many installers size strips for full emergency heat instead.
         </div>
       </div>
 
@@ -454,8 +554,59 @@ const WIN = {
 };
 const DOOR_U = 0.35, DOOR_SF = 20;
 const SOLAR_AVG = 40;
-// Peak solar relative to the all-orientation average (used for room airflow only)
-const ORIENT = { Mixed:1.00, North:0.45, East:1.25, South:0.75, West:1.40 };
+// ---------- direction (orientation) ----------
+const DIRS = ['North','East','South','West'];
+const ORIENTS = ['Mixed', ...DIRS];
+// Relative solar gain through glass by hour, 8 am–8 pm sun time, July ~36°N
+// (clear glass, medium-mass house; shaped after ASHRAE SHGF × CLF tables)
+const HOURLY_RAW = {
+  North:[24,25.5,27.7,29.6,31.2,31.5,31.9,31.9,31.2,30,28.9,22.8,17.1],
+  East :[112,123,114,89,58,52,48,43,37,32,26,22,19],
+  South:[18.5,28,40,51,60,64,63,58,48,37,26,18.5,15],
+  West :[15,17,19,22,24,35,58,86,108,119,112,80,54],
+};
+const _sunNorm = DIRS.reduce((a,d)=>a+HOURLY_RAW[d].reduce((x,y)=>x+y,0),0) / (4*13);
+const HOURLY = {};
+DIRS.forEach(d => HOURLY[d] = HOURLY_RAW[d].map(v => v/_sunNorm));
+HOURLY.Mixed = HOURLY.North.map((_,h) => DIRS.reduce((a,d)=>a+HOURLY[d][h],0)/4);
+const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
+const SUN_AVG  = {}, SUN_PEAK = {};   // relative to SOLAR_AVG (even glass = 1.0)
+ORIENTS.forEach(o => { SUN_AVG[o] = mean(HOURLY[o]); SUN_PEAK[o] = Math.max(...HOURLY[o]); });
+// Manual J-style exposure check: glass bunched on one side peaks harder than the
+// daily average; the excess over 130% of the average is added to the block load
+const AED_LIMIT = 1.3;
+function glassExcursion(areaByDir){            // areaByDir: {North:sf, ..., Mixed:sf}
+  const prof = HOURLY.Mixed.map((_,h)=>
+    ORIENTS.reduce((a,o)=>a + (areaByDir[o]||0) * HOURLY[o][h], 0));
+  const avg = mean(prof);
+  return Math.max(0, Math.max(...prof) - AED_LIMIT * avg);   // in "relative sf"
+}
+// Sunlit walls run hotter than the air; the 4 sides average the old flat +8°F
+const WALL_DT = { Mixed:8, North:4, East:9, South:8, West:11 };
+const turn = (dir, q) => dir === 'Mixed' ? 'Mixed' : DIRS[(DIRS.indexOf(dir) + q) % 4];
+
+// ---------- design conditions by location ----------
+// 99% heating / 1% cooling °F from the ENERGY STAR Design Temperature Limit Reference
+// Guide (2019 ed., rev. 4/27/2021), built from ASHRAE 2017 and Manual J 8th stations.
+// Cities use their county's row. Grains are a regional estimate (not in that source).
+// [label, heat99, cool1, grains, county]
+const LOCS = [["Alamance County, NC",20,94,37,"Alamance"],["Alexander County, NC",15,93,37,"Alexander"],["Alleghany County, NC",12,91,30,"Alleghany"],["Anson County, NC",21,93,37,"Anson"],["Ashe County, NC",12,91,30,"Ashe"],["Avery County, NC",15,91,30,"Avery"],["Beaufort County, NC",24,93,45,"Beaufort"],["Bertie County, NC",24,93,45,"Bertie"],["Bladen County, NC",21,94,45,"Bladen"],["Brunswick County, NC",27,92,55,"Brunswick"],["Buncombe County, NC",17,91,30,"Buncombe"],["Burke County, NC",15,93,37,"Burke"],["Cabarrus County, NC",21,93,37,"Cabarrus"],["Caldwell County, NC",15,93,37,"Caldwell"],["Camden County, NC",19,93,45,"Camden"],["Carteret County, NC",26,92,55,"Carteret"],["Caswell County, NC",18,92,37,"Caswell"],["Catawba County, NC",21,93,37,"Catawba"],["Chatham County, NC",20,95,37,"Chatham"],["Cherokee County, NC",18,92,30,"Cherokee"],["Chowan County, NC",19,93,45,"Chowan"],["Clay County, NC",18,89,30,"Clay"],["Cleveland County, NC",21,93,37,"Cleveland"],["Columbus County, NC",21,93,45,"Columbus"],["Craven County, NC",24,93,45,"Craven"],["Cumberland County, NC",21,95,45,"Cumberland"],["Currituck County, NC",19,93,55,"Currituck"],["Dare County, NC",29,91,55,"Dare"],["Davidson County, NC",21,93,37,"Davidson"],["Davie County, NC",21,92,37,"Davie"],["Duplin County, NC",24,94,45,"Duplin"],["Durham County, NC",15,94,37,"Durham"],["Edgecombe County, NC",21,94,45,"Edgecombe"],["Forsyth County, NC",18,92,37,"Forsyth"],["Franklin County, NC",15,93,37,"Franklin"],["Gaston County, NC",22,94,37,"Gaston"],["Gates County, NC",19,94,45,"Gates"],["Graham County, NC",18,91,30,"Graham"],["Granville County, NC",15,93,37,"Granville"],["Greene County, NC",21,94,45,"Greene"],["Guilford County, NC",20,92,37,"Guilford"],["Halifax County, NC",21,93,45,"Halifax"],["Harnett County, NC",21,95,45,"Harnett"],["Haywood County, NC",17,88,30,"Haywood"],["Henderson County, NC",17,92,30,"Henderson"],["Hertford County, NC",23,94,45,"Hertford"],["Hoke County, NC",21,95,45,"Hoke"],["Hyde County, NC",31,87,55,"Hyde"],["Iredell County, NC",21,93,37,"Iredell"],["Jackson County, NC",17,88,30,"Jackson"],["Johnston County, NC",23,95,45,"Johnston"],["Jones County, NC",24,93,45,"Jones"],["Lee County, NC",20,95,37,"Lee"],["Lenoir County, NC",24,94,45,"Lenoir"],["Lincoln County, NC",21,93,37,"Lincoln"],["Macon County, NC",18,89,30,"Macon"],["Madison County, NC",16,90,30,"Madison"],["Martin County, NC",21,93,45,"Martin"],["McDowell County, NC",17,91,30,"McDowell"],["Mecklenburg County, NC",22,94,37,"Mecklenburg"],["Mitchell County, NC",15,91,30,"Mitchell"],["Montgomery County, NC",21,93,37,"Montgomery"],["Moore County, NC",21,95,37,"Moore"],["Nash County, NC",15,94,45,"Nash"],["New Hanover County, NC",27,92,55,"New Hanover"],["Northampton County, NC",21,94,45,"Northampton"],["Onslow County, NC",24,93,55,"Onslow"],["Orange County, NC",20,94,37,"Orange"],["Pamlico County, NC",25,93,55,"Pamlico"],["Pasquotank County, NC",19,93,45,"Pasquotank"],["Pender County, NC",24,93,55,"Pender"],["Perquimans County, NC",19,93,45,"Perquimans"],["Person County, NC",15,93,37,"Person"],["Pitt County, NC",21,94,45,"Pitt"],["Polk County, NC",17,92,37,"Polk"],["Randolph County, NC",21,93,37,"Randolph"],["Richmond County, NC",21,93,37,"Richmond"],["Robeson County, NC",21,95,45,"Robeson"],["Rockingham County, NC",18,92,37,"Rockingham"],["Rowan County, NC",21,93,37,"Rowan"],["Rutherford County, NC",17,92,37,"Rutherford"],["Sampson County, NC",23,95,45,"Sampson"],["Scotland County, NC",21,95,45,"Scotland"],["Stanly County, NC",21,93,37,"Stanly"],["Stokes County, NC",16,92,37,"Stokes"],["Surry County, NC",16,91,37,"Surry"],["Swain County, NC",18,91,30,"Swain"],["Transylvania County, NC",17,93,30,"Transylvania"],["Tyrrell County, NC",19,91,45,"Tyrrell"],["Union County, NC",21,94,37,"Union"],["Vance County, NC",15,93,37,"Vance"],["Wake County, NC",15,95,37,"Wake"],["Warren County, NC",15,93,37,"Warren"],["Washington County, NC",19,93,45,"Washington"],["Watauga County, NC",15,91,30,"Watauga"],["Wayne County, NC",23,94,45,"Wayne"],["Wilkes County, NC",15,91,37,"Wilkes"],["Wilson County, NC",21,94,45,"Wilson"],["Yadkin County, NC",21,92,37,"Yadkin"],["Yancey County, NC",16,91,30,"Yancey"],["Richmond, VA",18,95,37,"Richmond City"],["Norfolk, VA",22,95,55,"Norfolk City"],["Virginia Beach, VA",19,93,55,"Virginia Beach City"],["Newport News, VA",22,95,55,"Newport News"],["Roanoke, VA",15,90,30,"Roanoke City"],["Lynchburg, VA",19,90,30,"Lynchburg City"],["Martinsville, VA",18,92,37,"Martinsville City"],["South Boston / Halifax, VA",21,92,37,"Halifax"],["Atlanta, GA",20,92,37,"Fulton"],["Marietta, GA",23,92,37,"Cobb"],["Athens, GA",26,95,37,"Clarke"],["Savannah, GA",29,95,55,"Chatham"],["Charleston, SC",28,93,55,"Charleston"],["Columbia, SC",24,95,45,"Richland"],["Greenville, SC",19,93,37,"Greenville"],["Spartanburg, SC",22,92,37,"Spartanburg"],["Rock Hill, SC",22,94,37,"York"],["Myrtle Beach, SC",28,92,55,"Horry"],["Florence, SC",26,94,45,"Florence"],["Hilton Head, SC",30,94,55,"Beaufort"],["Anderson, SC",22,94,37,"Anderson"],["Nashville, TN",14,97,37,"Davidson"],["Chattanooga, TN",18,93,37,"Hamilton"]];
+const GRAIN_REGION = { 30:'mountains', 37:'Piedmont', 45:'coastal plain', 55:'coast' };
+
+// ---------- heat pump ----------
+// Typical output vs nominal tons at 47°F, and 17°F output as a share of 47°F output
+const HP_TYPES = {
+  std:{ c47:1.00, r17:0.60, name:'standard' },
+  var:{ c47:1.05, r17:0.75, name:'variable-speed' },
+  cc :{ c47:1.10, r17:0.90, name:'cold-climate' },
+};
+const STRIPS = [5, 8, 10, 15, 20, 25];   // common electric heat kit sizes (kW)
+const BTU_KW = 3412;
+const LOAD_ZERO_T = 65;                  // house needs no heat above this outdoor temp
+function stripSize(kw){
+  for (const s of STRIPS) if (kw <= s) return `${s} kW`;
+  return `${STRIPS[STRIPS.length-1]}+ kW (split across two kits)`;
+}
 // Manual J summer infiltration runs about half the winter rate (less stack effect)
 const SUMMER_ACH = 0.5;
 // Standard residential condenser sizes (tons); there is no 4.5-ton in most lines
@@ -502,6 +653,7 @@ function setMode(m){
   $('occField').classList.toggle('hide', m==='rooms');
   $('winPctField').classList.toggle('hide', m==='rooms');
   $('doorsField').classList.toggle('hide', m==='rooms');
+  $('dirWrap').classList.toggle('hide', m==='rooms');
   $('roomsPanel').classList.toggle('hide', m==='whole');
   $('wholeBars').classList.toggle('hide', m==='rooms');
   $('roomBars').classList.toggle('hide', m==='whole');
@@ -535,8 +687,8 @@ function renderRooms(){
         <div class="field"><label>Type</label>
           <select data-k="type">${ROOM_TYPES.map(t=>
             `<option ${t===r.type?'selected':''}>${t}</option>`).join('')}</select></div>
-        <div class="field"><label>Windows face</label>
-          <select data-k="orient">${Object.keys(ORIENT).map(o=>
+        <div class="field"><label>Walls/windows face</label>
+          <select data-k="orient">${ORIENTS.map(o=>
             `<option ${o===(r.orient||'Mixed')?'selected':''}>${o}</option>`).join('')}</select></div>
       </div>
       <div class="flags">
@@ -594,16 +746,33 @@ function calcWhole(){
   const sqft = +$('sqft').value || 0;
   const stories = +$('stories').value;
   const fp = sqft / stories;
-  const L = Math.sqrt(fp * 1.5), W = fp / L;
+  const L = Math.sqrt(fp * 1.5), W = L ? fp / L : 0;   // front/back walls run the long way
   const perim = 2 * (L + W);
-  const grossWall = perim * s.hgt * stories;
-  const winA  = sqft * +$('winPct').value;
   const doorA = (+$('doors').value || 0) * DOOR_SF;
-  const wallA = Math.max(grossWall - winA - doorA, 0);
+  const faces = $('faces').value;
   const vol = sqft * s.hgt;
   const cfm = s.c.ach * vol / 60;
   const cfmC = cfm * SUMMER_ACH;
   const occ = +$('occ').value || 0;
+
+  // sides: [direction, gross wall sf, window sf, door sf]
+  let sides;
+  if (faces === 'Mixed'){
+    sides = [['Mixed', perim * s.hgt * stories, sqft * +$('winPct').value, doorA]];
+  } else {
+    const long = L * s.hgt * stories, short = W * s.hgt * stories;
+    sides = [
+      [faces,          long,  +$('winFront').value || 0, doorA / 2],
+      [turn(faces, 2), long,  +$('winBack').value  || 0, doorA / 2],
+      [turn(faces, 1), short, +$('winLeft').value  || 0, 0],
+      [turn(faces, 3), short, +$('winRight').value || 0, 0],
+    ];
+  }
+  const winA  = sides.reduce((a,x)=>a+x[2], 0);
+  const wallA = sides.reduce((a,x)=>a+Math.max(x[1]-x[2]-x[3], 0), 0);
+  const glassBy = {};
+  sides.forEach(([d,,w]) => glassBy[d] = (glassBy[d]||0) + w);
+  const sunK = s.w.shgc * SOLAR_AVG * s.shade;   // BTU/h per sf of glass at average sun
 
   const H = {
     'Walls'        : wallA * s.c.wallU * s.dtH,
@@ -620,10 +789,12 @@ function calcWhole(){
 
   let floorC = (s.found === 'crawlV') ? fp * s.c.floorU * s.dtC * 0.5 : 0;
   const Cs = {
-    'Walls'         : wallA * s.c.wallU * (s.dtC + 8),
+    'Walls'         : sides.reduce((a,[d,g,w,dr]) =>
+                        a + Math.max(g-w-dr, 0) * s.c.wallU * (s.dtC + WALL_DT[d]), 0),
     'Ceiling/roof'  : fp * s.c.ceilU * (s.dtC + 25),
     'Windows (cond)': winA * s.w.u * s.dtC,
-    'Solar gain'    : winA * s.w.shgc * SOLAR_AVG * s.shade,
+    'Solar gain'    : Object.entries(glassBy).reduce((a,[d,w]) => a + w * SUN_AVG[d], 0) * sunK,
+    'Glass peak (one-sided)': glassExcursion(glassBy) * sunK,
     'Floor'         : floorC,
     'Infiltration'  : 1.08 * cfmC * s.dtC,
     'People'        : occ * PERSON_S,
@@ -649,8 +820,8 @@ function calcRoom(r, s){
   const vol = r.sqft * s.hgt;
   const cfm = s.c.ach * vol / 60;
   const cfmC = cfm * SUMMER_ACH;
-  const solar = r.winA * s.w.shgc * SOLAR_AVG * s.shade;
-  const orientF = ORIENT[r.orient] || 1;
+  const dir = ORIENTS.includes(r.orient) ? r.orient : 'Mixed';
+  const solar = r.winA * s.w.shgc * SOLAR_AVG * s.shade;   // at average sun
 
   let h = wallA * s.c.wallU * s.dtH
         + r.winA * s.w.u * s.dtH
@@ -660,7 +831,7 @@ function calcRoom(r, s){
   if (r.ground) h += floorHeatLoss(s, r.sqft, r.extWall);
   if (s.ductU)  h *= 1.15;
 
-  let cs = wallA * s.c.wallU * (s.dtC + 8)
+  let cs = wallA * s.c.wallU * (s.dtC + WALL_DT[dir])
          + r.winA * s.w.u * s.dtC
          + 1.08 * cfmC * s.dtC
          + r.occ * PERSON_S
@@ -668,18 +839,22 @@ function calcRoom(r, s){
   if (r.top) cs += r.sqft * s.c.ceilU * (s.dtC + 25);
   if (r.ground && s.found === 'crawlV') cs += r.sqft * s.c.floorU * s.dtC * 0.5;
   const dF = s.ductU ? 1.18 : 1;
-  const csBlock = (cs + solar) * dF;            // average sun: for the block total
-  const csPeak  = (cs + solar * orientF) * dF;  // room's own peak sun: for airflow
+  const csBlock = (cs + solar * SUN_AVG[dir])  * dF;  // daily-average sun: for the block total
+  const csPeak  = (cs + solar * SUN_PEAK[dir]) * dF;  // room's own peak hour: for airflow
 
   const cl = 0.68 * cfmC * s.gr + r.occ * PERSON_L;
-  return { h, cs: csPeak, csBlock, cl };
+  return { h, cs: csPeak, csBlock, cl, dir };
 }
 
 function calcRooms(){
   const s = shared();
   const xs = rooms.map(r => calcRoom(r, s));
+  const glassBy = {};
+  rooms.forEach((r,i) => glassBy[xs[i].dir] = (glassBy[xs[i].dir]||0) + (+r.winA || 0));
+  const excursion = glassExcursion(glassBy) * s.w.shgc * SOLAR_AVG * s.shade
+                  * (s.ductU ? 1.18 : 1);
   const heatTot  = xs.reduce((a,x)=>a+x.h, 0);
-  const coolSens = xs.reduce((a,x)=>a+x.csBlock, 0);
+  const coolSens = xs.reduce((a,x)=>a+x.csBlock, 0) + excursion;
   const coolLat  = xs.reduce((a,x)=>a+x.cl, 0);
   const peakSens = xs.reduce((a,x)=>a+x.cs, 0);
 
@@ -705,6 +880,8 @@ function calcRooms(){
 
   renderTotals(heatTot, coolSens, coolLat);
   renderReturn(coolSens + coolLat);
+  if (excursion > 0.5) $('latline').innerHTML +=
+    `<br>Includes <b>${fmt(excursion)}</b> for glass bunched on one side (peak-hour sun).`;
 
   $('roomTblBody').innerHTML = rows.map(r=>`
     <tr><td>${esc(r.name)}</td><td>${fmt(r.h)}</td>
@@ -754,12 +931,60 @@ function renderTotals(heatTot, coolSens, coolLat){
   $('coolSize').textContent = pick
     ? `≈ ${tons.toFixed(1)} tons → ${pick}-ton unit (${Math.round(pick / tons * 100)}% of load)`
     : `≈ ${tons.toFixed(1)} tons → over 5 tons: split into two systems or zones`;
-  $('heatSize').textContent =
-    `Furnace output ≥ ${fmt(heatTot)} BTU/h (≈ ${fmt(Math.ceil(heatTot / 0.8 / 1000) * 1000)} input at 80% AFUE, ` +
-    `${fmt(Math.ceil(heatTot / 0.96 / 1000) * 1000)} at 96%)`;
+  const hp = $('heatEq').value === 'hp' ? heatPumpCheck(heatTot, coolTot) : null;
+  $('heatSize').textContent = hp
+    ? `Heat pump covers ${hp.pct}% at design · backup ${hp.backupKw > 0.05 ? stripSize(hp.backupKw) : 'not needed'}`
+    : `Furnace output ≥ ${fmt(heatTot)} BTU/h (≈ ${fmt(Math.ceil(heatTot / 0.8 / 1000) * 1000)} input at 80% AFUE, ` +
+      `${fmt(Math.ceil(heatTot / 0.96 / 1000) * 1000)} at 96%)`;
+  $('hpSection').classList.toggle('hide', !hp);
+  if (hp) renderHeatPump(hp);
   $('latline').innerHTML =
     `Cooling split: <b>${fmt(coolSens)}</b> sensible + <b>${fmt(coolLat)}</b> latent ` +
     `(SHR ${coolTot ? (coolSens/coolTot).toFixed(2) : '—'})`;
+}
+
+// ---------- heat pump check ----------
+function heatPumpCheck(heatTot, coolTot){
+  const tOD = +$('winterOD').value;
+  const tons = $('hpTons').value === 'auto'
+    ? (pickTons(coolTot) || coolTons(coolTot)) : +$('hpTons').value;
+  const t = HP_TYPES[$('hpType').value] || HP_TYPES.std;
+  const in47 = +$('hp47').value || 0, in17 = +$('hp17').value || 0;
+  const c47 = in47 || tons * 12000 * t.c47;
+  const c17 = in17 || (in47 ? in47 : tons * 12000 * t.c47) * t.r17;
+  const slope = (c47 - c17) / 30;
+  const cap = T => Math.max(c17 + slope * (T - 17), 0);
+  // house load: design load at design temp, zero at 65°F
+  const k = heatTot / Math.max(LOAD_ZERO_T - tOD, 1);
+  let balance = (k * LOAD_ZERO_T - c17 + 17 * slope) / (slope + k);
+  if (!isFinite(balance)) balance = -Infinity;   // no load and a flat curve: never needs backup
+  const capD = cap(tOD);
+  const backupKw = Math.max(heatTot - capD, 0) / BTU_KW;
+  return {
+    tons, t, c47, c17, capD, heatTot, tOD, backupKw,
+    source: in47 || in17 ? 'your ratings' : `typical ${t.name} curve`,
+    balance, pct: heatTot ? Math.round(Math.min(capD / heatTot, 9.99) * 100) : 100,
+    emergKw: heatTot / BTU_KW,
+  };
+}
+function renderHeatPump(hp){
+  const bal = hp.balance <= hp.tOD
+    ? `Below your ${hp.tOD}°F design temp, so the heat pump carries the design day alone`
+    : hp.balance >= LOAD_ZERO_T
+      ? `Above ${LOAD_ZERO_T}°F: this unit is far too small for the heating load`
+      : `<b>${Math.round(hp.balance)}°F</b>: below this, backup heat runs`;
+  $('hpBlock').innerHTML =
+    `<b>${hp.tons}-ton</b> heat pump (${hp.source}): ` +
+    `<b>${fmt(hp.c47)}</b> BTU/h at 47°F, <b>${fmt(hp.c17)}</b> at 17°F<br>` +
+    `At your ${hp.tOD}°F design temp: <b>${fmt(hp.capD)}</b> vs a <b>${fmt(hp.heatTot)}</b> load ` +
+    `(${hp.pct}%)<br>` +
+    `Balance point: ${bal}<br>` +
+    `Backup heat for the design day: ` +
+    (hp.backupKw > 0.05
+      ? `<b>${hp.backupKw.toFixed(1)} kW</b> → <b>${stripSize(hp.backupKw)}</b> heat kit<br>`
+      : `<b>none needed</b><br>`) +
+    `<span style="color:var(--sub)">Full emergency heat (compressor off): ` +
+    `${hp.emergKw.toFixed(1)} kW → ${stripSize(hp.emergKw)}</span>`;
 }
 
 function drawBars(elId, obj, total, cls, latent){
@@ -779,11 +1004,64 @@ function drawBars(elId, obj, total, cls, latent){
 // Tonnage for airflow/return sizing when the load is beyond one standard unit
 function coolTons(coolTot){ return Math.max(1.5, Math.ceil(coolTot / 12000 * 2) / 2); }
 
-function calc(){ mode === 'whole' ? calcWhole() : calcRooms(); }
+// show/hide and relabel the fields that depend on other choices
+function syncUI(){
+  const faces = $('faces').value, byDir = faces !== 'Mixed';
+  $('sideWins').classList.toggle('hide', !byDir);
+  $('winPctField').classList.toggle('hide', mode === 'rooms' || byDir);
+  if (byDir){
+    $('lblFront').textContent = `Front windows, ${faces} (sq ft)`;
+    $('lblBack').textContent  = `Back windows, ${turn(faces,2)} (sq ft)`;
+    $('lblLeft').textContent  = `Left side, ${turn(faces,1)} (sq ft)`;
+    $('lblRight').textContent = `Right side, ${turn(faces,3)} (sq ft)`;
+  }
+  $('hpFields').classList.toggle('hide', $('heatEq').value !== 'hp');
+}
+
+function calc(){ syncUI(); mode === 'whole' ? calcWhole() : calcRooms(); }
+
+// ---------- location lookup ----------
+$('locList').innerHTML = LOCS.map(l => `<option value="${esc(l[0])}"></option>`).join('');
+// "Wake", "wake county" and "Wake County, NC" all find Wake; NC counties win ties
+const locKey = v => String(v).toLowerCase().replace(/,.*$/,'').replace(/\s+county\b/,'').trim();
+function findLoc(v){
+  const q = String(v).trim().toLowerCase();
+  if (!q) return null;
+  return LOCS.find(l => l[0].toLowerCase() === q)
+      || LOCS.find(l => locKey(l[0]) === locKey(q))
+      || null;
+}
+function locNote(l){
+  return `${l[0]}: ${l[1]}°F winter / ${l[2]}°F summer from ENERGY STAR's 2019 design limits` +
+         `${l[0].includes('County') ? '' : ` (${l[4]} County)`}. Moisture ${l[3]} grains is an ` +
+         `estimate for the ${GRAIN_REGION[l[3]]}. Edit any field to override.`;
+}
+function applyLoc(){
+  const l = findLoc($('loc').value);
+  if (!l) return false;
+  $('loc').value = l[0];
+  $('winterOD').value = l[1];
+  $('summerOD').value = l[2];
+  $('humid').value = l[3];
+  $('locHint').textContent = locNote(l);
+  return true;
+}
+function refreshLocHint(){
+  const l = findLoc($('loc').value);
+  $('locHint').textContent = l ? locNote(l)
+    : 'Fills the design temps and moisture below. You can still change them by hand.';
+}
+$('loc').addEventListener('change', applyLoc);
+$('loc').addEventListener('input', () => {   // picking from the list fires input with an exact name
+  const l = findLoc($('loc').value);
+  if (l && l[0].toLowerCase() === $('loc').value.trim().toLowerCase()) applyLoc();
+});
 
 // ---------- saved jobs ----------
-const SHARED_IDS = ['winterOD','summerOD','indoorT','indoorC','humid','sqft','stories','ceilH','occ',
-                    'constr','found','ducts','nReturns','winPct','winType','shade','doors'];
+const SHARED_IDS = ['loc','winterOD','summerOD','indoorT','indoorC','humid','sqft','stories','ceilH','occ',
+                    'constr','found','ducts','nReturns','winPct','winType','shade','doors',
+                    'faces','winFront','winBack','winLeft','winRight',
+                    'heatEq','hpTons','hpType','hp47','hp17'];
 const JOBS_KEY = 'hvacJobs';
 let memJobs = null; // fallback if storage unavailable
 
@@ -815,6 +1093,7 @@ function setState(st){
     if (v !== undefined) $(id).value = v;
   });
   rooms = JSON.parse(JSON.stringify(st.rooms || []));
+  refreshLocHint();
   setMode(st.mode === 'rooms' ? 'rooms' : 'whole'); // renders rooms + recalcs
 }
 // ---------- page views ----------
