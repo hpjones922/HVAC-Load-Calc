@@ -1,7 +1,10 @@
 {
+  "id": "./",
   "name": "HVAC Heat Load Calculator",
   "short_name": "Heat Load",
+  "description": "Residential heating and cooling load estimate with room-by-room airflow and duct sizing.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#EEF1F4",
   "theme_color": "#1C2B36",

@@ -203,22 +203,38 @@
 
     <h2>Design Conditions</h2>
     <div class="body">
-      <div class="row3">
+      <div class="row2">
         <div class="field">
           <label for="winterOD">Winter design °F</label>
-          <input type="number" id="winterOD" value="20" step="1">
+          <input type="number" inputmode="decimal" id="winterOD" value="20" step="1">
         </div>
         <div class="field">
           <label for="summerOD">Summer design °F</label>
-          <input type="number" id="summerOD" value="93" step="1">
-        </div>
-        <div class="field">
-          <label for="indoorT">Indoor °F</label>
-          <input type="number" id="indoorT" value="70" step="1">
+          <input type="number" inputmode="decimal" id="summerOD" value="93" step="1">
         </div>
       </div>
+      <div class="row2">
+        <div class="field">
+          <label for="indoorT">Indoor heating °F</label>
+          <input type="number" inputmode="decimal" id="indoorT" value="70" step="1">
+        </div>
+        <div class="field">
+          <label for="indoorC">Indoor cooling °F</label>
+          <input type="number" inputmode="decimal" id="indoorC" value="75" step="1">
+        </div>
+      </div>
+      <div class="field">
+        <label for="humid">Summer humidity</label>
+        <select id="humid">
+          <option value="10">Dry (10 grains)</option>
+          <option value="25">Moderate (25 grains)</option>
+          <option value="37" selected>Humid, NC Piedmont (37 grains)</option>
+          <option value="55">Very humid, coast / Gulf (55 grains)</option>
+        </select>
+        <div class="hint">Outdoor minus indoor moisture at design (indoor 50% RH). Drives the latent load.</div>
+      </div>
       <div class="hint" style="font-size:11.5px;color:var(--sub);margin-top:6px">
-        Defaults are typical for the NC Piedmont (Raleigh area: ~20°F / 93°F). Cooling uses indoor 75°F.
+        Defaults are typical for the NC Piedmont (Raleigh area: ~20°F / 93°F). Manual J design indoor is 70°F heating / 75°F cooling.
       </div>
     </div>
 
@@ -227,7 +243,7 @@
       <div class="row2" id="wholeGeom">
         <div class="field">
           <label for="sqft">Conditioned sq ft</label>
-          <input type="number" id="sqft" value="1800" step="50">
+          <input type="number" inputmode="decimal" id="sqft" value="1800" step="50">
         </div>
         <div class="field">
           <label for="stories">Stories</label>
@@ -241,11 +257,11 @@
       <div class="row2">
         <div class="field">
           <label for="ceilH">Ceiling height (ft)</label>
-          <input type="number" id="ceilH" value="9" step="0.5">
+          <input type="number" inputmode="decimal" id="ceilH" value="9" step="0.5">
         </div>
         <div class="field" id="occField">
           <label for="occ">Occupants</label>
-          <input type="number" id="occ" value="3" step="1">
+          <input type="number" inputmode="decimal" id="occ" value="3" step="1">
         </div>
       </div>
       <div class="field">
@@ -275,7 +291,7 @@
       </div>
       <div class="field">
         <label for="nReturns">Return grilles</label>
-        <input type="number" id="nReturns" value="1" min="1" step="1">
+        <input type="number" inputmode="decimal" id="nReturns" value="1" min="1" step="1">
         <div class="hint">How many return ducts/grilles the system will have</div>
       </div>
     </div>
@@ -314,7 +330,7 @@
           </div>
           <div class="field" id="doorsField">
             <label for="doors">Exterior doors</label>
-            <input type="number" id="doors" value="2" step="1">
+            <input type="number" inputmode="decimal" id="doors" value="2" step="1">
           </div>
         </div>
       </div>
@@ -382,9 +398,12 @@
           <tbody id="roomTblBody"></tbody>
         </table>
         <div class="hint" style="font-size:11.5px;color:var(--sub);margin-top:8px">
-          CFM is suggested cooling airflow per room (at 20°F supply ΔT). Duct sizes are
-          round rigid metal at 0.10 in. friction — go one size up for flex duct or long runs
-          with several fittings.
+          Room rows use each room's own peak sun (window direction); the total row is the
+          whole-house block load at average sun, which is what sizes the equipment, so rows
+          can add up to more than the total. CFM splits the system airflow
+          (400 CFM per ton of load) by each room's share of the heating or cooling load, whichever is
+          larger. Duct sizes are round rigid metal at 0.10 in. friction — go one size up for
+          flex duct or long runs with several fittings.
         </div>
       </div>
 
@@ -435,15 +454,29 @@ const WIN = {
 };
 const DOOR_U = 0.35, DOOR_SF = 20;
 const SOLAR_AVG = 40;
+// Peak solar relative to the all-orientation average (used for room airflow only)
+const ORIENT = { Mixed:1.00, North:0.45, East:1.25, South:0.75, West:1.40 };
+// Manual J summer infiltration runs about half the winter rate (less stack effect)
+const SUMMER_ACH = 0.5;
+// Standard residential condenser sizes (tons); there is no 4.5-ton in most lines
+const TON_SIZES = [1.5, 2, 2.5, 3, 3.5, 4, 5];
+const CFM_PER_TON = 400;
 const PERSON_S = 230, PERSON_L = 200;
 const APPLIANCE = 1400;
-const GRAINS_DIFF = 32;
 const ROOM_TYPES = ["Bedroom","Living","Kitchen","Dining","Bath","Office","Laundry","Other"];
-// Round rigid metal duct capacity @ ~0.10 in. w.c./100 ft friction
-const DUCT = [[4,35],[5,65],[6,110],[7,160],[8,230],[9,315],[10,430],[12,750],[14,1150]];
+// Round galvanized duct capacity @ 0.10 in. w.c./100 ft friction (ASHRAE friction equation)
+const DUCT = [[4,35],[5,65],[6,110],[7,160],[8,230],[9,315],[10,420],[12,680],[14,1020],[16,1450],[18,1980]];
 function ductSize(cfm){
-  for (const [d,cap] of DUCT) if (cfm <= cap) return d;
-  return 16;
+  for (const [d,cap] of DUCT) if (cfm <= cap) return `${d}″`;
+  return '18″+';
+}
+const esc = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                          .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+// Smallest standard size covering 95% of the cooling load (Manual S allows ~95–115%)
+function pickTons(coolTot){
+  const need = coolTot / 12000 * 0.95;
+  for (const t of TON_SIZES) if (t >= need) return t;
+  return null; // beyond one residential unit
 }
 // Common air filter sizes (nominal W x H), sorted by face area
 const FILTERS = [[14,20],[16,20],[14,25],[20,20],[16,25],[20,25],[20,30],[24,24],[24,30]]
@@ -456,9 +489,9 @@ const fmt = n => Math.round(n).toLocaleString();
 // ---------- mode ----------
 let mode = "whole";
 let rooms = [
-  { name:"Living room", sqft:300, extWall:30, winA:36, doors:1, occ:2, runs:2, type:"Living",  top:false, ground:true  },
-  { name:"Kitchen",     sqft:180, extWall:20, winA:18, doors:1, occ:0, runs:1, type:"Kitchen", top:false, ground:true  },
-  { name:"Master bed",  sqft:220, extWall:28, winA:24, doors:0, occ:2, runs:1, type:"Bedroom", top:true,  ground:false },
+  { name:"Living room", sqft:300, extWall:30, winA:36, doors:1, occ:2, runs:2, type:"Living",  top:false, ground:true,  orient:"West"  },
+  { name:"Kitchen",     sqft:180, extWall:20, winA:18, doors:1, occ:0, runs:1, type:"Kitchen", top:false, ground:true,  orient:"North" },
+  { name:"Master bed",  sqft:220, extWall:28, winA:24, doors:0, occ:2, runs:1, type:"Bedroom", top:true,  ground:false, orient:"East"  },
 ];
 
 function setMode(m){
@@ -483,25 +516,28 @@ function renderRooms(){
   $('roomList').innerHTML = rooms.map((r,i)=>`
     <div class="room" data-i="${i}">
       <div class="head">
-        <input type="text" data-k="name" value="${r.name.replace(/"/g,'&quot;')}" aria-label="Room name">
-        <button class="del" data-del="${i}" title="Remove room" aria-label="Remove ${r.name}">✕</button>
+        <input type="text" data-k="name" value="${esc(r.name)}" aria-label="Room name">
+        <button class="del" data-del="${i}" title="Remove room" aria-label="Remove ${esc(r.name)}">✕</button>
       </div>
       <div class="grid">
         <div class="field"><label>Sq ft</label>
-          <input type="number" data-k="sqft" value="${r.sqft}" step="10"></div>
+          <input type="number" inputmode="decimal" data-k="sqft" value="${r.sqft}" step="10"></div>
         <div class="field"><label>Ext. wall (ft)</label>
-          <input type="number" data-k="extWall" value="${r.extWall}" step="1"></div>
+          <input type="number" inputmode="decimal" data-k="extWall" value="${r.extWall}" step="1"></div>
         <div class="field"><label>Window sq ft</label>
-          <input type="number" data-k="winA" value="${r.winA}" step="2"></div>
+          <input type="number" inputmode="decimal" data-k="winA" value="${r.winA}" step="2"></div>
         <div class="field"><label>Ext. doors</label>
-          <input type="number" data-k="doors" value="${r.doors}" step="1"></div>
+          <input type="number" inputmode="decimal" data-k="doors" value="${r.doors}" step="1"></div>
         <div class="field"><label>Occupants</label>
-          <input type="number" data-k="occ" value="${r.occ}" step="1"></div>
+          <input type="number" inputmode="decimal" data-k="occ" value="${r.occ}" step="1"></div>
         <div class="field"><label>Supply runs</label>
-          <input type="number" data-k="runs" value="${r.runs||1}" min="1" step="1"></div>
+          <input type="number" inputmode="decimal" data-k="runs" value="${r.runs||1}" min="1" step="1"></div>
         <div class="field"><label>Type</label>
           <select data-k="type">${ROOM_TYPES.map(t=>
             `<option ${t===r.type?'selected':''}>${t}</option>`).join('')}</select></div>
+        <div class="field"><label>Windows face</label>
+          <select data-k="orient">${Object.keys(ORIENT).map(o=>
+            `<option ${o===(r.orient||'Mixed')?'selected':''}>${o}</option>`).join('')}</select></div>
       </div>
       <div class="flags">
         <label><input type="checkbox" data-k="top" ${r.top?'checked':''}> Attic/roof above</label>
@@ -525,7 +561,7 @@ $('roomList').addEventListener('click', e=>{
 });
 $('addRoom').addEventListener('click', ()=>{
   rooms.push({ name:`Room ${rooms.length+1}`, sqft:150, extWall:14, winA:12,
-               doors:0, occ:0, runs:1, type:"Bedroom", top:false, ground:false });
+               doors:0, occ:0, runs:1, type:"Bedroom", top:false, ground:false, orient:"Mixed" });
   renderRooms(); calc();
 });
 
@@ -534,10 +570,11 @@ function shared(){
   const tIn = +$('indoorT').value || 70;
   return {
     dtH: Math.max(tIn - (+$('winterOD').value), 0),
-    dtC: Math.max((+$('summerOD').value) - 75, 0),
+    dtC: Math.max((+$('summerOD').value) - (+$('indoorC').value || 75), 0),
     c: CONSTR[$('constr').value],
     w: WIN[$('winType').value],
     shade: +$('shade').value,
+    gr: +$('humid').value || 37,
     found: $('found').value,
     ductU: $('ducts').value === 'uncond',
     hgt: +$('ceilH').value || 8,
@@ -565,6 +602,7 @@ function calcWhole(){
   const wallA = Math.max(grossWall - winA - doorA, 0);
   const vol = sqft * s.hgt;
   const cfm = s.c.ach * vol / 60;
+  const cfmC = cfm * SUMMER_ACH;
   const occ = +$('occ').value || 0;
 
   const H = {
@@ -587,7 +625,7 @@ function calcWhole(){
     'Windows (cond)': winA * s.w.u * s.dtC,
     'Solar gain'    : winA * s.w.shgc * SOLAR_AVG * s.shade,
     'Floor'         : floorC,
-    'Infiltration'  : 1.08 * cfm * s.dtC,
+    'Infiltration'  : 1.08 * cfmC * s.dtC,
     'People'        : occ * PERSON_S,
     'Appliances'    : APPLIANCE,
   };
@@ -596,7 +634,7 @@ function calcWhole(){
   if (ductC) Cs['Duct gains'] = ductC;
   coolSens += ductC;
 
-  const coolLat = 0.68 * cfm * GRAINS_DIFF + occ * PERSON_L;
+  const coolLat = 0.68 * cfmC * s.gr + occ * PERSON_L;
 
   renderTotals(heatTot, coolSens, coolLat);
   renderReturn(coolSens + coolLat);
@@ -610,6 +648,9 @@ function calcRoom(r, s){
   const wallA = Math.max(r.extWall * s.hgt - r.winA - doorA, 0);
   const vol = r.sqft * s.hgt;
   const cfm = s.c.ach * vol / 60;
+  const cfmC = cfm * SUMMER_ACH;
+  const solar = r.winA * s.w.shgc * SOLAR_AVG * s.shade;
+  const orientF = ORIENT[r.orient] || 1;
 
   let h = wallA * s.c.wallU * s.dtH
         + r.winA * s.w.u * s.dtH
@@ -621,44 +662,55 @@ function calcRoom(r, s){
 
   let cs = wallA * s.c.wallU * (s.dtC + 8)
          + r.winA * s.w.u * s.dtC
-         + r.winA * s.w.shgc * SOLAR_AVG * s.shade
-         + 1.08 * cfm * s.dtC
+         + 1.08 * cfmC * s.dtC
          + r.occ * PERSON_S
          + (TYPE_GAIN[r.type] || 0);
   if (r.top) cs += r.sqft * s.c.ceilU * (s.dtC + 25);
   if (r.ground && s.found === 'crawlV') cs += r.sqft * s.c.floorU * s.dtC * 0.5;
-  if (s.ductU) cs *= 1.18;
+  const dF = s.ductU ? 1.18 : 1;
+  const csBlock = (cs + solar) * dF;            // average sun: for the block total
+  const csPeak  = (cs + solar * orientF) * dF;  // room's own peak sun: for airflow
 
-  const cl = 0.68 * cfm * GRAINS_DIFF + r.occ * PERSON_L;
-  return { h, cs, cl, cfmAir: cs / (1.08 * 20) };
+  const cl = 0.68 * cfmC * s.gr + r.occ * PERSON_L;
+  return { h, cs: csPeak, csBlock, cl };
 }
 
 function calcRooms(){
   const s = shared();
-  let heatTot = 0, coolSens = 0, coolLat = 0;
+  const xs = rooms.map(r => calcRoom(r, s));
+  const heatTot  = xs.reduce((a,x)=>a+x.h, 0);
+  const coolSens = xs.reduce((a,x)=>a+x.csBlock, 0);
+  const coolLat  = xs.reduce((a,x)=>a+x.cl, 0);
+  const peakSens = xs.reduce((a,x)=>a+x.cs, 0);
+
+  // Manual D style: split system airflow (400 CFM/ton of load) by each room's share,
+  // taking the larger of its heating and cooling share
+  const sysCfm = (coolSens + coolLat) / 12000 * CFM_PER_TON;
   const rows = rooms.map((r,i)=>{
-    const x = calcRoom(r, s);
-    heatTot += x.h; coolSens += x.cs; coolLat += x.cl;
+    const x = xs[i];
+    const cfmAir = Math.max(
+      peakSens ? x.cs / peakSens * sysCfm : 0,
+      heatTot  ? x.h  / heatTot  * sysCfm : 0);
     const runs = Math.max(1, Math.round(r.runs) || 1);
-    const duct = ductSize(x.cfmAir / runs);
-    const ductLbl = runs > 1 ? `${runs} × ${duct}″` : `${duct}″`;
+    const duct = ductSize(cfmAir / runs);
+    const ductLbl = runs > 1 ? `${runs} × ${duct}` : duct;
     const mini = $('mini-'+i);
     if (mini) mini.innerHTML =
       `<span>Heat <b class="h">${fmt(x.h)}</b></span>` +
       `<span>Cool <b class="c">${fmt(x.cs + x.cl)}</b></span>` +
-      `<span>${Math.round(x.cfmAir)} CFM</span>` +
+      `<span>${Math.round(cfmAir)} CFM</span>` +
       `<span>${ductLbl} duct</span>`;
-    return { name:r.name, ductLbl, ...x };
+    return { name:r.name, ductLbl, cfmAir, ...x };
   });
 
   renderTotals(heatTot, coolSens, coolLat);
   renderReturn(coolSens + coolLat);
 
   $('roomTblBody').innerHTML = rows.map(r=>`
-    <tr><td>${r.name}</td><td>${fmt(r.h)}</td>
+    <tr><td>${esc(r.name)}</td><td>${fmt(r.h)}</td>
         <td>${fmt(r.cs + r.cl)}</td><td>${Math.round(r.cfmAir)}</td>
         <td>${r.ductLbl}</td></tr>`).join('') +
-    `<tr class="tot"><td>Total</td><td>${fmt(heatTot)}</td>
+    `<tr class="tot"><td>Total (block)</td><td>${fmt(heatTot)}</td>
        <td>${fmt(coolSens + coolLat)}</td>
        <td>${Math.round(rows.reduce((a,r)=>a+r.cfmAir,0))}</td><td></td></tr>`;
 }
@@ -680,7 +732,7 @@ function returnLine(reqArea, n){
 }
 function renderReturn(coolTot){
   const n = Math.max(1, Math.round(+$('nReturns').value) || 1);
-  const tons = Math.max(1.5, Math.round(coolTot / 12000 * 2) / 2);
+  const tons = pickTons(coolTot) || coolTons(coolTot);
   const minA = Math.round(144 * tons);
   const idealA = Math.round(200 * tons);
   $('returnBlock').innerHTML =
@@ -698,9 +750,13 @@ function renderTotals(heatTot, coolSens, coolLat){
   $('heatTotal').textContent = fmt(heatTot);
   $('coolTotal').textContent = fmt(coolTot);
   const tons = coolTot / 12000;
-  const pick = Math.max(1.5, Math.round(tons * 2) / 2);
-  $('coolSize').textContent = `≈ ${tons.toFixed(1)} tons → ${pick.toFixed(1)}-ton unit`;
-  $('heatSize').textContent = `Furnace output ≥ ${fmt(heatTot)} BTU/h`;
+  const pick = pickTons(coolTot);
+  $('coolSize').textContent = pick
+    ? `≈ ${tons.toFixed(1)} tons → ${pick}-ton unit (${Math.round(pick / tons * 100)}% of load)`
+    : `≈ ${tons.toFixed(1)} tons → over 5 tons: split into two systems or zones`;
+  $('heatSize').textContent =
+    `Furnace output ≥ ${fmt(heatTot)} BTU/h (≈ ${fmt(Math.ceil(heatTot / 0.8 / 1000) * 1000)} input at 80% AFUE, ` +
+    `${fmt(Math.ceil(heatTot / 0.96 / 1000) * 1000)} at 96%)`;
   $('latline').innerHTML =
     `Cooling split: <b>${fmt(coolSens)}</b> sensible + <b>${fmt(coolLat)}</b> latent ` +
     `(SHR ${coolTot ? (coolSens/coolTot).toFixed(2) : '—'})`;
@@ -720,10 +776,13 @@ function drawBars(elId, obj, total, cls, latent){
     </div>`).join('');
 }
 
+// Tonnage for airflow/return sizing when the load is beyond one standard unit
+function coolTons(coolTot){ return Math.max(1.5, Math.ceil(coolTot / 12000 * 2) / 2); }
+
 function calc(){ mode === 'whole' ? calcWhole() : calcRooms(); }
 
 // ---------- saved jobs ----------
-const SHARED_IDS = ['winterOD','summerOD','indoorT','sqft','stories','ceilH','occ',
+const SHARED_IDS = ['winterOD','summerOD','indoorT','indoorC','humid','sqft','stories','ceilH','occ',
                     'constr','found','ducts','nReturns','winPct','winType','shade','doors'];
 const JOBS_KEY = 'hvacJobs';
 let memJobs = null; // fallback if storage unavailable
@@ -749,7 +808,12 @@ function getState(){
   return st;
 }
 function setState(st){
-  SHARED_IDS.forEach(id => { if (st.inputs[id] !== undefined) $(id).value = st.inputs[id]; });
+  // fields missing from older saves fall back to the factory default
+  const def = JSON.parse(DEFAULT_STATE).inputs;
+  SHARED_IDS.forEach(id => {
+    const v = st.inputs[id] !== undefined ? st.inputs[id] : def[id];
+    if (v !== undefined) $(id).value = v;
+  });
   rooms = JSON.parse(JSON.stringify(st.rooms || []));
   setMode(st.mode === 'rooms' ? 'rooms' : 'whole'); // renders rooms + recalcs
 }
@@ -775,9 +839,9 @@ function renderJobs(){
     const d = new Date(jobs[n].ts);
     const ds = d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
     return `<div class="job">
-      <div class="nm"><b>${n.replace(/</g,'&lt;')}</b><span>${ds} · ${jobs[n].state.mode === 'rooms' ? 'room-by-room' : 'whole house'}</span></div>
-      <button class="ld" data-load="${n.replace(/"/g,'&quot;')}">Load</button>
-      <button class="rm" data-rm="${n.replace(/"/g,'&quot;')}" aria-label="Delete ${n.replace(/"/g,'&quot;')}">✕</button>
+      <div class="nm"><b>${esc(n)}</b><span>${ds} · ${jobs[n].state.mode === 'rooms' ? 'room-by-room' : 'whole house'}</span></div>
+      <button class="ld" data-load="${esc(n)}">Load</button>
+      <button class="rm" data-rm="${esc(n)}" aria-label="Delete ${esc(n)}">✕</button>
     </div>`;
   }).join('') || '<div class="hint" style="font-size:11.5px;color:var(--sub);margin-top:8px">No saved jobs yet.</div>';
 }
